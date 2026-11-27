@@ -1,0 +1,348 @@
+{
+ "engine": "vllm",
+ "version": "0.30.0",
+ "parser": "deepseek_v3",
+ "runs": 336,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `…<｜tool▁call▁end｜>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…<｜tool▁call▁end｜>",
+   "cases": [
+    "single",
+    "text-before",
+    "text-after",
+    "two-calls",
+    "three-calls-text",
+    "nested-args",
+    "negative-and-float",
+    "unicode-quotes",
+    "empty-args",
+    "bool-null",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "deepseek_v3",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>function<｜tool▁sep｜>get_weather\n```json\n{\"city\": \"Paris\", \"unit\": \"celsius\"}\n```<｜tool▁call▁end｜><｜tool▁calls▁end｜>",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [
+     "<｜tool▁calls▁begin｜>",
+     "<｜tool▁call▁begin｜>",
+     "function",
+     "<｜tool▁sep｜>",
+     "get",
+     "_weather",
+     "\n```json\n{\"city\": \"Paris\", \"unit\": \"celsius\"}\n```<｜tool▁call▁end｜>",
+     "<｜tool▁calls▁end｜>"
+    ],
+    "shared": [
+     "\n```json\n{\"city\": \"Paris\", \"unit\": \"celsius\"}\n```<｜tool▁call▁end｜>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Arguments not valid json when the server sends `…<｜tool▁call▁end｜><｜tool▁call▁begin｜>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "arguments not valid JSON",
+   "mode": "streaming",
+   "trigger": "…<｜tool▁call▁end｜><｜tool▁call▁begin｜>",
+   "cases": [
+    "two-calls",
+    "three-calls-text"
+   ],
+   "example": {
+    "parser": "deepseek_v3",
+    "case": "two-calls",
+    "note": "both calls must come back, in order",
+    "kind": "arguments not valid JSON",
+    "mode": "streaming",
+    "splits_failed": [
+     "every_5",
+     "markers_together",
+     "random_0",
+     "random_9",
+     "random_13",
+     "random_15",
+     "random_17"
+    ],
+    "splits_total": 27,
+    "model_output": "<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>function<｜tool▁sep｜>get_weather\n```json\n{\"city\": \"Paris\", \"unit\": \"celsius\"}\n```<｜tool▁call▁end｜><｜tool▁call▁begin｜>function<｜tool▁sep｜>get_time\n```json\n{\"timezone\": \"Europe/Paris\"}\n```<｜tool▁call▁end｜><｜tool▁calls▁end｜>",
+    "errors": [
+     "call 0: arguments are not valid JSON: '{\"city\": \"Paris\", \"unit\": \"celsius'"
+    ],
+    "deltas": [
+     "<｜tool▁calls▁begin｜>",
+     "<｜tool▁call▁begin｜>",
+     "function",
+     "<｜tool▁sep｜>",
+     "get",
+     "_weather",
+     "\n",
+     "```",
+     "json",
+     "\n",
+     "{\"",
+     "city",
+     "\":",
+     " \"",
+     "Paris",
+     "\",",
+     " \"",
+     "unit",
+     "\":",
+     " \"",
+     "celsius",
+     "\"}\n```<｜tool▁call▁end｜><｜tool▁call▁begin｜>",
+     "function",
+     "<｜tool▁sep｜>",
+     "get",
+     "_time",
+     "\n",
+     "```",
+     "json",
+     "\n",
+     "{\"",
+     "timezone",
+     "\":",
+     " \"",
+     "Europe",
+     "/Paris",
+     "\"}\n",
+     "```",
+     "<｜tool▁call▁end｜>",
+     "<｜tool▁calls▁end｜>"
+    ],
+    "shared": [
+     "\"}\n```<｜tool▁call▁end｜><｜tool▁call▁begin｜>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Arguments not valid json when the server sends `…<｜tool▁call▁end｜>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "arguments not valid JSON",
+   "mode": "streaming",
+   "trigger": "…<｜tool▁call▁end｜>",
+   "cases": [
+    "nested-args",
+    "negative-and-float",
+    "bool-null"
+   ],
+   "example": {
+    "parser": "deepseek_v3",
+    "case": "nested-args",
+    "note": "nested objects and arrays",
+    "kind": "arguments not valid JSON",
+    "mode": "streaming",
+    "splits_failed": [
+     "random_0",
+     "random_5",
+     "random_6",
+     "random_9",
+     "random_14",
+     "random_15",
+     "random_16"
+    ],
+    "splits_total": 27,
+    "model_output": "<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>function<｜tool▁sep｜>create_event\n```json\n{\"title\": \"Sync\", \"attendees\": [{\"name\": \"Ana\", \"email\": \"ana@x.io\"}], \"options\": {\"remind\": true, \"minutes\": [5, 30]}}\n```<｜tool▁call▁end｜><｜tool▁calls▁end｜>",
+    "errors": [
+     "call 0: arguments are not valid JSON: '{\"title\": \"Sync\", \"attendees\": [{\"name\": \"Ana\", \"email\": \"ana@x.io\"}], \"options\": {\"remind\": true, \"minutes\": [5, 30'"
+    ],
+    "deltas": [
+     "<｜tool▁calls▁begin｜>",
+     "<｜tool▁call▁begin｜>",
+     "function",
+     "<｜tool▁sep｜>",
+     "create",
+     "_event",
+     "\n",
+     "```",
+     "json",
+     "\n",
+     "{\"",
+     "title",
+     "\":",
+     " \"",
+     "Sync",
+     "\",",
+     " \"",
+     "attendees",
+     "\":",
+     " [{\"",
+     "name",
+     "\":",
+     " \"",
+     "Ana",
+     "\",",
+     " \"",
+     "email",
+     "\":",
+     " \"",
+     "ana",
+     "@x",
+     ".io",
+     "\"}],",
+     " \"",
+     "options",
+     "\":",
+     " {\"",
+     "remind",
+     "\":",
+     " true",
+     ",",
+     " \"",
+     "minutes",
+     "\":",
+     " [",
+     "5",
+     ",",
+     " ",
+     "30",
+     "]}}\n```<｜tool▁call▁end｜>",
+     "<｜tool▁calls▁end｜>"
+    ],
+    "shared": [
+     "]}}\n```<｜tool▁call▁end｜>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Text lost or changed when the server sends `…<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "text lost or changed",
+   "mode": "streaming",
+   "trigger": "…<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>",
+   "cases": [
+    "text-before",
+    "three-calls-text",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "deepseek_v3",
+    "case": "text-before",
+    "note": "text before the call must stay in content",
+    "kind": "text lost or changed",
+    "mode": "streaming",
+    "splits_failed": [
+     "every_5",
+     "markers_together",
+     "random_3",
+     "random_4",
+     "random_6",
+     "random_10",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_16",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "Let me check the weather for you.<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>function<｜tool▁sep｜>get_weather\n```json\n{\"city\": \"Paris\", \"unit\": \"celsius\"}\n```<｜tool▁call▁end｜><｜tool▁calls▁end｜>",
+    "errors": [
+     "content 'Let me check the weather for you', expected 'Let me check the weather for you.'"
+    ],
+    "deltas": [
+     "Let",
+     " me",
+     " check",
+     " the",
+     " weather",
+     " for",
+     " you",
+     ".<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>",
+     "function",
+     "<｜tool▁sep｜>",
+     "get",
+     "_weather",
+     "\n",
+     "```",
+     "json",
+     "\n",
+     "{\"",
+     "city",
+     "\":",
+     " \"",
+     "Paris",
+     "\",",
+     " \"",
+     "unit",
+     "\":",
+     " \"",
+     "celsius",
+     "\"}\n",
+     "```",
+     "<｜tool▁call▁end｜>",
+     "<｜tool▁calls▁end｜>"
+    ],
+    "shared": [
+     ".<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Streaming and non-streaming disagree on text whenever it streams, even one token at a time.",
+   "kind": "streaming and non-streaming disagree on text",
+   "mode": "streaming",
+   "trigger": "any split",
+   "cases": [
+    "text-after"
+   ],
+   "example": {
+    "parser": "deepseek_v3",
+    "case": "text-after",
+    "note": "text after the call must stay in content, not leak into arguments",
+    "kind": "streaming and non-streaming disagree on text",
+    "mode": "streaming",
+    "splits_failed": [
+     "one_token",
+     "every_2",
+     "every_3",
+     "every_5",
+     "marker_with_neighbors",
+     "markers_together",
+     "random_0",
+     "random_1",
+     "random_2",
+     "random_3",
+     "random_4",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_9",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_15",
+     "random_16",
+     "random_17",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>function<｜tool▁sep｜>get_weather\n```json\n{\"city\": \"Paris\", \"unit\": \"celsius\"}\n```<｜tool▁call▁end｜><｜tool▁calls▁end｜>\nI will report back once it returns.",
+    "errors": [
+     "content '\\nI will report back once it returns.', expected ''"
+    ],
+    "deltas": [],
+    "shared": [],
+    "one_token_ok": false
+   }
+  }
+ ]
+}

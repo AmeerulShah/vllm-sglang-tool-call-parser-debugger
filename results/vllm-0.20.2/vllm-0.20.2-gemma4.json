@@ -1,0 +1,473 @@
+{
+ "engine": "vllm",
+ "version": "0.20.2",
+ "parser": "gemma4",
+ "runs": 336,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `…<|\"|>…<|\"|>…<|\"|>…<|\"|>…<tool_call|>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…<|\"|>…<|\"|>…<|\"|>…<|\"|>…<tool_call|>",
+   "cases": [
+    "single",
+    "text-before",
+    "text-after",
+    "three-calls-text",
+    "unicode-quotes",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "gemma4",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<|tool_call>call:get_weather{city:<|\"|>Paris<|\"|>,unit:<|\"|>celsius<|\"|>}<tool_call|>",
+    "errors": [
+     "call 0: no name",
+     "call 0: name None, expected 'get_weather'"
+    ],
+    "deltas": [
+     "<|tool_call>",
+     "call",
+     ":",
+     "get",
+     "_",
+     "weather",
+     "{city:<|\"|>Paris<|\"|>,unit:<|\"|>celsius<|\"|>}<tool_call|>"
+    ],
+    "shared": [
+     "{city:<|\"|>Paris<|\"|>,unit:<|\"|>celsius<|\"|>}<tool_call|>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Tool call dropped or extra when the server sends `…<|\"|>…<|\"|>…<tool_call|>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…<|\"|>…<|\"|>…<tool_call|>",
+   "cases": [
+    "two-calls"
+   ],
+   "example": {
+    "parser": "gemma4",
+    "case": "two-calls",
+    "note": "both calls must come back, in order",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<|tool_call>call:get_weather{city:<|\"|>Paris<|\"|>,unit:<|\"|>celsius<|\"|>}<tool_call|><|tool_call>call:get_time{timezone:<|\"|>Europe/Paris<|\"|>}<tool_call|>",
+    "errors": [
+     "call 1: no name",
+     "call 1: name None, expected 'get_time'"
+    ],
+    "deltas": [
+     "<|tool_call>",
+     "call",
+     ":",
+     "get",
+     "_",
+     "weather",
+     "{",
+     "city",
+     ":",
+     "<|\"|>",
+     "Paris",
+     "<|\"|>",
+     ",",
+     "unit",
+     ":",
+     "<|\"|>",
+     "celsius",
+     "<|\"|>",
+     "}",
+     "<tool_call|>",
+     "<|tool_call>",
+     "call",
+     ":",
+     "get",
+     "_",
+     "time",
+     "{timezone:<|\"|>Europe/Paris<|\"|>}<tool_call|>"
+    ],
+    "shared": [
+     "{timezone:<|\"|>Europe/Paris<|\"|>}<tool_call|>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Tool call dropped or extra when the server sends `…<|\"|>…<|\"|>…<|\"|>…<|\"|>…<|\"|>…<|\"|>…<tool_call|>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…<|\"|>…<|\"|>…<|\"|>…<|\"|>…<|\"|>…<|\"|>…<tool_call|>",
+   "cases": [
+    "nested-args"
+   ],
+   "example": {
+    "parser": "gemma4",
+    "case": "nested-args",
+    "note": "nested objects and arrays",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<|tool_call>call:create_event{title:<|\"|>Sync<|\"|>,attendees:[{name:<|\"|>Ana<|\"|>,email:<|\"|>ana@x.io<|\"|>}],options:{remind:true,minutes:[5,30]}}<tool_call|>",
+    "errors": [
+     "call 0: no name",
+     "call 0: name None, expected 'create_event'"
+    ],
+    "deltas": [
+     "<|tool_call>",
+     "call",
+     ":",
+     "create",
+     "_",
+     "event",
+     "{title:<|\"|>Sync<|\"|>,attendees:[{name:<|\"|>Ana<|\"|>,email:<|\"|>ana@x.io<|\"|>}],options:{remind:true,minutes:[5,30]}}<tool_call|>"
+    ],
+    "shared": [
+     "{title:<|\"|>Sync<|\"|>,attendees:[{name:<|\"|>Ana<|\"|>,email:<|\"|>ana@x.io<|\"|>}],options:{remind:true,minutes:[5,30]}}<tool_call|>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Tool call dropped or extra when the server sends `…<tool_call|>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…<tool_call|>",
+   "cases": [
+    "negative-and-float",
+    "empty-args",
+    "bool-null"
+   ],
+   "example": {
+    "parser": "gemma4",
+    "case": "negative-and-float",
+    "note": "negative numbers, floats, zero",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<|tool_call>call:move{dx:-3,dy:2.5,scale:-0.75,steps:0}<tool_call|>",
+    "errors": [
+     "call 0: no name",
+     "call 0: name None, expected 'move'"
+    ],
+    "deltas": [
+     "<|tool_call>",
+     "call",
+     ":",
+     "move",
+     "{dx:-3,dy:2.5,scale:-0.75,steps:0}<tool_call|>"
+    ],
+    "shared": [
+     "{dx:-3,dy:2.5,scale:-0.75,steps:0}<tool_call|>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Arguments not valid json when the server sends `<tool_call|><|tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "arguments not valid JSON",
+   "mode": "streaming",
+   "trigger": "<tool_call|><|tool_call>",
+   "cases": [
+    "two-calls",
+    "three-calls-text"
+   ],
+   "example": {
+    "parser": "gemma4",
+    "case": "two-calls",
+    "note": "both calls must come back, in order",
+    "kind": "arguments not valid JSON",
+    "mode": "streaming",
+    "splits_failed": [
+     "every_3",
+     "marker_with_neighbors",
+     "markers_together",
+     "random_0",
+     "random_3",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_9",
+     "random_11",
+     "random_12",
+     "random_14"
+    ],
+    "splits_total": 27,
+    "model_output": "<|tool_call>call:get_weather{city:<|\"|>Paris<|\"|>,unit:<|\"|>celsius<|\"|>}<tool_call|><|tool_call>call:get_time{timezone:<|\"|>Europe/Paris<|\"|>}<tool_call|>",
+    "errors": [
+     "call 0: arguments are not valid JSON: '{\"city\": \"Paris\", \"unit\": \"celsius'"
+    ],
+    "deltas": [
+     "<|tool_call>",
+     "call",
+     ":",
+     "get",
+     "_",
+     "weather",
+     "{",
+     "city",
+     ":",
+     "<|\"|>",
+     "Paris",
+     "<|\"|>",
+     ",",
+     "unit",
+     ":",
+     "<|\"|>",
+     "celsius",
+     "<|\"|>",
+     "}",
+     "<tool_call|><|tool_call>",
+     "call",
+     ":",
+     "get",
+     "_",
+     "time",
+     "{",
+     "timezone",
+     ":",
+     "<|\"|>",
+     "Europe",
+     "/",
+     "Paris",
+     "<|\"|>",
+     "}",
+     "<tool_call|>"
+    ],
+    "shared": [
+     "<tool_call|><|tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `<|\"|>…<tool_call|><|tool_call> | …<|\"|>…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "<|\"|>…<tool_call|><|tool_call> | …<|\"|>…",
+   "cases": [
+    "three-calls-text"
+   ],
+   "example": {
+    "parser": "gemma4",
+    "case": "three-calls-text",
+    "note": "",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "random_16"
+    ],
+    "splits_total": 27,
+    "model_output": "Checking three things.<|tool_call>call:get_weather{city:<|\"|>Paris<|\"|>,unit:<|\"|>celsius<|\"|>}<tool_call|><|tool_call>call:get_time{timezone:<|\"|>UTC<|\"|>}<tool_call|><|tool_call>call:get_weather{city:<|\"|>Tokyo<|\"|>,unit:<|\"|>celsius<|\"|>}<tool_call|>",
+    "errors": [
+     "call 1: arguments {} != expected {\"timezone\": \"UTC\"}"
+    ],
+    "deltas": [
+     "Checking",
+     " three",
+     " things",
+     ".",
+     "<|tool_call>",
+     "call",
+     ":",
+     "get",
+     "_",
+     "weather",
+     "{",
+     "city",
+     ":",
+     "<|\"|>",
+     "Paris",
+     "<|\"|>",
+     ",",
+     "unit",
+     ":",
+     "<|\"|>",
+     "celsius",
+     "<|\"|>",
+     "}",
+     "<tool_call|>",
+     "<|tool_call>",
+     "call",
+     ":",
+     "get",
+     "_",
+     "time",
+     "{timezone:<|\"|>UTC",
+     "<|\"|>}<tool_call|><|tool_call>",
+     "call",
+     ":",
+     "get",
+     "_",
+     "weather",
+     "{",
+     "city",
+     ":",
+     "<|\"|>",
+     "Tokyo",
+     "<|\"|>",
+     ",",
+     "unit",
+     ":",
+     "<|\"|>",
+     "celsius",
+     "<|\"|>",
+     "}",
+     "<tool_call|>"
+    ],
+    "shared": [
+     "{timezone:<|\"|>UTC",
+     "<|\"|>}<tool_call|><|tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Text lost or changed when the server sends `…<|tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "text lost or changed",
+   "mode": "streaming",
+   "trigger": "…<|tool_call>",
+   "cases": [
+    "text-before",
+    "three-calls-text",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "gemma4",
+    "case": "text-before",
+    "note": "text before the call must stay in content",
+    "kind": "text lost or changed",
+    "mode": "streaming",
+    "splits_failed": [
+     "every_3",
+     "every_5",
+     "markers_together",
+     "random_3",
+     "random_4",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_9",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_16",
+     "random_17",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "Let me check the weather for you.<|tool_call>call:get_weather{city:<|\"|>Paris<|\"|>,unit:<|\"|>celsius<|\"|>}<tool_call|>",
+    "errors": [
+     "content 'Let me check the weather for you', expected 'Let me check the weather for you.'"
+    ],
+    "deltas": [
+     "Let",
+     " me",
+     " check",
+     " the",
+     " weather",
+     " for",
+     " you",
+     ".<|tool_call>",
+     "call",
+     ":",
+     "get",
+     "_",
+     "weather",
+     "{",
+     "city",
+     ":",
+     "<|\"|>",
+     "Paris",
+     "<|\"|>",
+     ",",
+     "unit",
+     ":",
+     "<|\"|>",
+     "celsius",
+     "<|\"|>",
+     "}",
+     "<tool_call|>"
+    ],
+    "shared": [
+     ".<|tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Streaming and non-streaming disagree on text whenever it streams, even one token at a time.",
+   "kind": "streaming and non-streaming disagree on text",
+   "mode": "streaming",
+   "trigger": "any split",
+   "cases": [
+    "text-after"
+   ],
+   "example": {
+    "parser": "gemma4",
+    "case": "text-after",
+    "note": "text after the call must stay in content, not leak into arguments",
+    "kind": "streaming and non-streaming disagree on text",
+    "mode": "streaming",
+    "splits_failed": [
+     "one_token",
+     "every_2",
+     "every_3",
+     "every_5",
+     "marker_with_neighbors",
+     "markers_together",
+     "random_0",
+     "random_1",
+     "random_2",
+     "random_3",
+     "random_4",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_9",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_15",
+     "random_16",
+     "random_17",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "<|tool_call>call:get_weather{city:<|\"|>Paris<|\"|>,unit:<|\"|>celsius<|\"|>}<tool_call|>\nI will report back once it returns.",
+    "errors": [
+     "content '\\nI will report back once it returns.', expected ''"
+    ],
+    "deltas": [],
+    "shared": [],
+    "one_token_ok": false
+   }
+  }
+ ]
+}

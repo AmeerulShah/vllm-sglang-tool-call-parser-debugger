@@ -1,0 +1,16 @@
+vllm 0.30.0
+
+parser             result   problems
+hermes             pass     
+qwen3_coder        FAIL     Streaming and non-streaming disagree on text whenever it streams, even one token at a time
+mistral            FAIL     Arguments not valid json whenever it streams, even one token at a time.
+mistral_pre_v11    FAIL     Tool call dropped or extra when the server sends `…` in one stream delta (several tokens p; Arguments not valid json when the server sends `…` in one stream delta (several tokens per; Streaming and non-streaming disagree on text whenever it streams, even one token at a time
+llama3_json        FAIL     Tool call dropped or extra when the server sends `…` in one stream delta (several tokens p
+pythonic           pass     
+deepseek_v3        FAIL     Tool call dropped or extra when the server sends `…<｜tool▁call▁end｜>` in one stream delta ; Arguments not valid json when the server sends `…<｜tool▁call▁end｜><｜tool▁call▁begin｜>` in ; Arguments not valid json when the server sends `…<｜tool▁call▁end｜>` in one stream delta (s (+2 more)
+deepseek_v31       FAIL     Tool call dropped or extra when the server sends `<｜tool▁sep｜>…<｜tool▁call▁end｜>` in one s; Arguments not valid json when the server sends `…<｜tool▁call▁end｜><｜tool▁call▁begin｜>` in ; Arguments not valid json when the server sends `…<｜tool▁call▁end｜>` in one stream delta (s (+3 more)
+kimi_k2            pass     
+minimax_m2         FAIL     Streaming and non-streaming disagree on text whenever it streams, even one token at a time
+gemma4             FAIL     Wrong arguments or name without streaming.; Wrong arguments or name whenever it streams, even one token at a time.; Streaming and non-streaming disagree on text whenever it streams, even one token at a time
+glm47              FAIL     Streaming and non-streaming disagree on text whenever it streams, even one token at a time
+glm45              FAIL     Streaming and non-streaming disagree on text whenever it streams, even one token at a time

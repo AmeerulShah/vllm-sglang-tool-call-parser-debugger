@@ -1,0 +1,62 @@
+{
+ "engine": "vllm",
+ "version": "0.34.0",
+ "parser": "glm47",
+ "runs": 336,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Streaming and non-streaming disagree on text whenever it streams, even one token at a time.",
+   "kind": "streaming and non-streaming disagree on text",
+   "mode": "streaming",
+   "trigger": "any split",
+   "cases": [
+    "text-after"
+   ],
+   "example": {
+    "parser": "glm47",
+    "case": "text-after",
+    "note": "text after the call must stay in content, not leak into arguments",
+    "kind": "streaming and non-streaming disagree on text",
+    "mode": "streaming",
+    "splits_failed": [
+     "one_token",
+     "all_at_once",
+     "every_2",
+     "every_3",
+     "every_5",
+     "marker_with_neighbors",
+     "markers_together",
+     "random_0",
+     "random_1",
+     "random_2",
+     "random_3",
+     "random_4",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_9",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_15",
+     "random_16",
+     "random_17",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>get_weather<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call>\nI will report back once it returns.",
+    "errors": [
+     "content 'I will report back once it returns.', expected ''"
+    ],
+    "deltas": [],
+    "shared": [],
+    "one_token_ok": false
+   }
+  }
+ ]
+}

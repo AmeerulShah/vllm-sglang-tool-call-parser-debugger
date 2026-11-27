@@ -1,0 +1,7 @@
+SGLang 0.5.23
+  sglang#27910 REPRODUCES: expected 1 tool call(s), got 0
+  sglang#41316 REPRODUCES: call 0: arguments {"exact": true, "limit": "null", "tolerance": "1e-05", "values": [0, -0.5, "1e+2
+  sglang#33901 REPRODUCES: expected 2 tool call(s), got 1
+  sglang#42136 REPRODUCES: call 0: arguments {} != expected {"city": "Tokyo"}
+  sglang#42373 REPRODUCES: call 0: arguments {} != expected {"city": "Tokyo"}
+  sglang#42327 REPRODUCES: call 0: arguments {} != expected {"city": "Tokyo"}

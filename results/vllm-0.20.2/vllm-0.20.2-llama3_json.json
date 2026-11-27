@@ -1,0 +1,47 @@
+{
+ "engine": "vllm",
+ "version": "0.20.2",
+ "parser": "llama3_json",
+ "runs": 224,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…",
+   "cases": [
+    "single",
+    "two-calls",
+    "nested-args",
+    "negative-and-float",
+    "unicode-quotes",
+    "empty-args",
+    "bool-null"
+   ],
+   "example": {
+    "parser": "llama3_json",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<|python_tag|>{\"name\": \"get_weather\", \"parameters\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [
+     "<|python_tag|>",
+     "{\"name\": \"get_weather\", \"parameters\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}"
+    ],
+    "shared": [
+     "{\"name\": \"get_weather\", \"parameters\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}"
+    ],
+    "one_token_ok": true
+   }
+  }
+ ]
+}

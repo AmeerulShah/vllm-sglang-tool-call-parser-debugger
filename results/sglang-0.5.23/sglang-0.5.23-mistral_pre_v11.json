@@ -1,0 +1,149 @@
+{
+ "engine": "sglang",
+ "version": "0.5.23",
+ "parser": "mistral_pre_v11",
+ "runs": 336,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `…[TOOL_CALLS]…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…[TOOL_CALLS]…",
+   "cases": [
+    "text-before",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "mistral",
+    "case": "text-before",
+    "note": "text before the call must stay in content",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "Let me check the weather for you.[TOOL_CALLS] [{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [
+     "Let",
+     " me",
+     " check",
+     " the",
+     " weather",
+     " for",
+     " you",
+     ".[TOOL_CALLS] [{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]"
+    ],
+    "shared": [
+     ".[TOOL_CALLS] [{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Tool call dropped or extra whenever it streams, even one token at a time.",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "any split",
+   "cases": [
+    "two-calls",
+    "three-calls-text"
+   ],
+   "example": {
+    "parser": "mistral",
+    "case": "two-calls",
+    "note": "both calls must come back, in order",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "one_token",
+     "all_at_once",
+     "every_2",
+     "every_3",
+     "every_5",
+     "marker_with_neighbors",
+     "markers_together",
+     "random_0",
+     "random_1",
+     "random_2",
+     "random_3",
+     "random_4",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_9",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_15",
+     "random_16",
+     "random_17",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "[TOOL_CALLS] [{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}, {\"name\": \"get_time\", \"arguments\": {\"timezone\": \"Europe/Paris\"}}]",
+    "errors": [
+     "expected 2 tool call(s), got 1",
+     "content ', {\"name\": \"get_time\", \"arguments\": {\"timezone\": \"Europe/Paris\"}}', expected ''"
+    ],
+    "deltas": [],
+    "shared": [],
+    "one_token_ok": false
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "…",
+   "cases": [
+    "single",
+    "text-after",
+    "nested-args",
+    "negative-and-float",
+    "unicode-quotes",
+    "bool-null"
+   ],
+   "example": {
+    "parser": "mistral",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "[TOOL_CALLS] [{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]",
+    "errors": [
+     "call 0: arguments {} != expected {\"city\": \"Paris\", \"unit\": \"celsius\"}"
+    ],
+    "deltas": [
+     "[TOOL_CALLS]",
+     " [",
+     "{\"",
+     "name",
+     "\":",
+     " \"",
+     "get",
+     "_",
+     "we",
+     "ather",
+     "\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]"
+    ],
+    "shared": [
+     "\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]"
+    ],
+    "one_token_ok": true
+   }
+  }
+ ]
+}

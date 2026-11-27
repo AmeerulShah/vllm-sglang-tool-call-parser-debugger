@@ -1,0 +1,278 @@
+{
+ "engine": "sglang",
+ "version": "0.5.23",
+ "parser": "hermes",
+ "runs": 336,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `…<tool_call>…</tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…<tool_call>…</tool_call>",
+   "cases": [
+    "text-before",
+    "two-calls",
+    "three-calls-text",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "hermes",
+    "case": "text-before",
+    "note": "text before the call must stay in content",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "Let me check the weather for you.\n<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [
+     "Let",
+     " me",
+     " check",
+     " the",
+     " weather",
+     " for",
+     " you",
+     ".\n<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>"
+    ],
+    "shared": [
+     ".\n<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `…</tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "…</tool_call>",
+   "cases": [
+    "single",
+    "nested-args",
+    "negative-and-float",
+    "unicode-quotes",
+    "bool-null"
+   ],
+   "example": {
+    "parser": "hermes",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>",
+    "errors": [
+     "call 0: arguments {} != expected {\"city\": \"Paris\", \"unit\": \"celsius\"}"
+    ],
+    "deltas": [
+     "<tool_call>",
+     "\n",
+     "{\"",
+     "name",
+     "\":",
+     " \"",
+     "get",
+     "_weather",
+     "\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>"
+    ],
+    "shared": [
+     "\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `…</tool_call>…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "…</tool_call>…",
+   "cases": [
+    "text-after"
+   ],
+   "example": {
+    "parser": "hermes",
+    "case": "text-after",
+    "note": "text after the call must stay in content, not leak into arguments",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>\nI will report back once it returns.",
+    "errors": [
+     "call 0: arguments {} != expected {\"city\": \"Paris\", \"unit\": \"celsius\"}"
+    ],
+    "deltas": [
+     "<tool_call>",
+     "\n",
+     "{\"",
+     "name",
+     "\":",
+     " \"",
+     "get",
+     "_weather",
+     "\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>\nI will report back once it returns."
+    ],
+    "shared": [
+     "\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>\nI will report back once it returns."
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Text lost or changed when the server sends `</tool_call>…<tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "text lost or changed",
+   "mode": "streaming",
+   "trigger": "</tool_call>…<tool_call>",
+   "cases": [
+    "two-calls",
+    "three-calls-text"
+   ],
+   "example": {
+    "parser": "hermes",
+    "case": "two-calls",
+    "note": "both calls must come back, in order",
+    "kind": "text lost or changed",
+    "mode": "streaming",
+    "splits_failed": [
+     "every_3",
+     "every_5",
+     "markers_together",
+     "random_0",
+     "random_1",
+     "random_2",
+     "random_3",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_15",
+     "random_17",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"get_time\", \"arguments\": {\"timezone\": \"Europe/Paris\"}}\n</tool_call>",
+    "errors": [
+     "content '</tool_call>\\n', expected ''"
+    ],
+    "deltas": [
+     "<tool_call>",
+     "\n",
+     "{\"",
+     "name",
+     "\":",
+     " \"",
+     "get",
+     "_weather",
+     "\",",
+     " \"",
+     "arguments",
+     "\":",
+     " {\"",
+     "city",
+     "\":",
+     " \"",
+     "Paris",
+     "\",",
+     " \"",
+     "unit",
+     "\":",
+     " \"",
+     "celsius",
+     "\"}}\n",
+     "</tool_call>\n<tool_call>",
+     "\n",
+     "{\"",
+     "name",
+     "\":",
+     " \"",
+     "get",
+     "_time",
+     "\",",
+     " \"",
+     "arguments",
+     "\":",
+     " {\"",
+     "timezone",
+     "\":",
+     " \"",
+     "Europe",
+     "/Paris",
+     "\"}}\n",
+     "</tool_call>"
+    ],
+    "shared": [
+     "</tool_call>\n<tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Streaming and non-streaming disagree on text whenever it streams, even one token at a time.",
+   "kind": "streaming and non-streaming disagree on text",
+   "mode": "streaming",
+   "trigger": "any split",
+   "cases": [
+    "text-after"
+   ],
+   "example": {
+    "parser": "hermes",
+    "case": "text-after",
+    "note": "text after the call must stay in content, not leak into arguments",
+    "kind": "streaming and non-streaming disagree on text",
+    "mode": "streaming",
+    "splits_failed": [
+     "one_token",
+     "every_2",
+     "every_3",
+     "every_5",
+     "marker_with_neighbors",
+     "markers_together",
+     "random_0",
+     "random_1",
+     "random_2",
+     "random_3",
+     "random_4",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_9",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_15",
+     "random_16",
+     "random_17",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>\nI will report back once it returns.",
+    "errors": [
+     "content '\\nI will report back once it returns.', expected ''"
+    ],
+    "deltas": [],
+    "shared": [],
+    "one_token_ok": false
+   }
+  }
+ ]
+}

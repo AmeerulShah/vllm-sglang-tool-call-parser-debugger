@@ -1,0 +1,327 @@
+{
+ "engine": "vllm",
+ "version": "0.20.2",
+ "parser": "qwen3_coder",
+ "runs": 336,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `<tool_call>…</tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "<tool_call>…</tool_call>",
+   "cases": [
+    "single",
+    "text-before",
+    "two-calls",
+    "three-calls-text",
+    "nested-args",
+    "negative-and-float",
+    "unicode-quotes",
+    "empty-args",
+    "bool-null",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "qwen3_coder",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>\n<function=get_weather>\n<parameter=city>\nParis\n</parameter>\n<parameter=unit>\ncelsius\n</parameter>\n</function>\n</tool_call>",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [
+     "<tool_call>\n<function=get_weather>\n<parameter=city>\nParis\n</parameter>\n<parameter=unit>\ncelsius\n</parameter>\n</function>\n</tool_call>"
+    ],
+    "shared": [
+     "<tool_call>\n<function=get_weather>\n<parameter=city>\nParis\n</parameter>\n<parameter=unit>\ncelsius\n</parameter>\n</function>\n</tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Tool call dropped or extra when the server sends `<tool_call>…</tool_call>…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "<tool_call>…</tool_call>…",
+   "cases": [
+    "text-after"
+   ],
+   "example": {
+    "parser": "qwen3_coder",
+    "case": "text-after",
+    "note": "text after the call must stay in content, not leak into arguments",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>\n<function=get_weather>\n<parameter=city>\nParis\n</parameter>\n<parameter=unit>\ncelsius\n</parameter>\n</function>\n</tool_call>\nI will report back once it returns.",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [
+     "<tool_call>\n<function=get_weather>\n<parameter=city>\nParis\n</parameter>\n<parameter=unit>\ncelsius\n</parameter>\n</function>\n</tool_call>\nI will report back once it returns."
+    ],
+    "shared": [
+     "<tool_call>\n<function=get_weather>\n<parameter=city>\nParis\n</parameter>\n<parameter=unit>\ncelsius\n</parameter>\n</function>\n</tool_call>\nI will report back once it returns."
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Arguments not valid json when the server sends `…</tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "arguments not valid JSON",
+   "mode": "streaming",
+   "trigger": "…</tool_call>",
+   "cases": [
+    "single",
+    "text-before",
+    "three-calls-text",
+    "nested-args",
+    "unicode-quotes",
+    "bool-null",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "qwen3_coder",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "arguments not valid JSON",
+    "mode": "streaming",
+    "splits_failed": [
+     "random_13",
+     "random_15",
+     "random_17"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>\n<function=get_weather>\n<parameter=city>\nParis\n</parameter>\n<parameter=unit>\ncelsius\n</parameter>\n</function>\n</tool_call>",
+    "errors": [
+     "call 0: arguments are not valid JSON: '{\"city\": \"Paris\"{}'"
+    ],
+    "deltas": [
+     "<tool_call>",
+     "\n",
+     "<function",
+     "=get",
+     "_weather",
+     ">\n",
+     "<parameter",
+     "=city",
+     ">\n",
+     "Paris",
+     "\n",
+     "</",
+     "parameter",
+     ">\n",
+     "<parameter",
+     "=unit",
+     ">\n",
+     "celsius",
+     "\n",
+     "</",
+     "parameter",
+     ">\n</function>\n</tool_call>"
+    ],
+    "shared": [
+     ">\n</function>\n</tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `</tool_call>…<tool_call>… | …` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "</tool_call>…<tool_call>… | …",
+   "cases": [
+    "two-calls"
+   ],
+   "example": {
+    "parser": "qwen3_coder",
+    "case": "two-calls",
+    "note": "both calls must come back, in order",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "every_5",
+     "random_11",
+     "random_14",
+     "random_17"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>\n<function=get_weather>\n<parameter=city>\nParis\n</parameter>\n<parameter=unit>\ncelsius\n</parameter>\n</function>\n</tool_call>\n<tool_call>\n<function=get_time>\n<parameter=timezone>\nEurope/Paris\n</parameter>\n</function>\n</tool_call>",
+    "errors": [
+     "call 1: arguments {} != expected {\"timezone\": \"Europe/Paris\"}"
+    ],
+    "deltas": [
+     "<tool_call>",
+     "\n",
+     "<function",
+     "=get",
+     "_weather",
+     ">\n",
+     "<parameter",
+     "=city",
+     ">\n",
+     "Paris",
+     "\n",
+     "</",
+     "parameter",
+     ">\n",
+     "<parameter",
+     "=unit",
+     ">\n",
+     "celsius",
+     "\n",
+     "</",
+     "parameter",
+     ">\n</function>\n",
+     "</tool_call>\n<tool_call>\n<function",
+     "=get_time>\n<parameter=timezone",
+     ">\nEurope/Paris\n</",
+     "parameter>\n</function>\n",
+     "</tool_call>"
+    ],
+    "shared": [
+     ">\n</function>\n",
+     "</tool_call>\n<tool_call>\n<function",
+     "=get_time>\n<parameter=timezone",
+     ">\nEurope/Paris\n</",
+     "parameter>\n</function>\n"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `<tool_call>… | … | …</tool_call> | …</tool_call>… | …<tool_call>…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "<tool_call>… | … | …</tool_call> | …</tool_call>… | …<tool_call>…",
+   "cases": [
+    "three-calls-text"
+   ],
+   "example": {
+    "parser": "qwen3_coder",
+    "case": "three-calls-text",
+    "note": "",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "every_5"
+    ],
+    "splits_total": 27,
+    "model_output": "Checking three things.\n<tool_call>\n<function=get_weather>\n<parameter=city>\nParis\n</parameter>\n<parameter=unit>\ncelsius\n</parameter>\n</function>\n</tool_call>\n<tool_call>\n<function=get_time>\n<parameter=timezone>\nUTC\n</parameter>\n</function>\n</tool_call>\n<tool_call>\n<function=get_weather>\n<parameter=city>\nTokyo\n</parameter>\n<parameter=unit>\ncelsius\n</parameter>\n</function>\n</tool_call>",
+    "errors": [
+     "call 2: arguments {} != expected {\"city\": \"Tokyo\", \"unit\": \"celsius\"}"
+    ],
+    "deltas": [
+     "Checking",
+     " three",
+     " things",
+     ".\n",
+     "<tool_call>",
+     "\n",
+     "<function",
+     "=get",
+     "_weather",
+     ">\n",
+     "<parameter",
+     "=city",
+     ">\n",
+     "Paris",
+     "\n",
+     "</",
+     "parameter",
+     ">\n",
+     "<parameter",
+     "=unit",
+     ">\n",
+     "celsius",
+     "\n",
+     "</",
+     "parameter",
+     ">\n</function>\n</tool_call>",
+     "\n<tool_call>\n<function=get",
+     "_time>\n<parameter=timezone>\n",
+     "UTC\n</parameter>\n",
+     "</function>\n</tool_call>\n",
+     "<tool_call>\n<function=get_weather",
+     ">\n<parameter=city>\nTokyo",
+     "\n</parameter>\n<parameter",
+     "=unit>\ncelsius\n</",
+     "parameter>\n</function>\n",
+     "</tool_call>"
+    ],
+    "shared": [
+     ">\n</function>\n</tool_call>",
+     "\n<tool_call>\n<function=get",
+     "_time>\n<parameter=timezone>\n",
+     "UTC\n</parameter>\n",
+     "</function>\n</tool_call>\n",
+     "<tool_call>\n<function=get_weather",
+     ">\n<parameter=city>\nTokyo",
+     "\n</parameter>\n<parameter",
+     "=unit>\ncelsius\n</",
+     "parameter>\n</function>\n"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Streaming and non-streaming disagree on text whenever it streams, even one token at a time.",
+   "kind": "streaming and non-streaming disagree on text",
+   "mode": "streaming",
+   "trigger": "any split",
+   "cases": [
+    "text-after"
+   ],
+   "example": {
+    "parser": "qwen3_coder",
+    "case": "text-after",
+    "note": "text after the call must stay in content, not leak into arguments",
+    "kind": "streaming and non-streaming disagree on text",
+    "mode": "streaming",
+    "splits_failed": [
+     "one_token",
+     "every_2",
+     "every_3",
+     "marker_with_neighbors",
+     "markers_together",
+     "random_0",
+     "random_1",
+     "random_2",
+     "random_3",
+     "random_4",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_9",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_16",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>\n<function=get_weather>\n<parameter=city>\nParis\n</parameter>\n<parameter=unit>\ncelsius\n</parameter>\n</function>\n</tool_call>\nI will report back once it returns.",
+    "errors": [
+     "content 'I will report back once it returns.', expected ''"
+    ],
+    "deltas": [],
+    "shared": [],
+    "one_token_ok": false
+   }
+  }
+ ]
+}

@@ -44,7 +44,8 @@ CASES = [
     Case("unicode-quotes", [Call("search", {"query": "café \"best\" 東京 🍣", "path": "C:\\data\\x"})], tags=["args"],
          note="unicode, emoji, escaped quotes and backslashes"),
     Case("empty-args", [Call("list_files", {})], tags=["args"], note="a tool that takes no parameters"),
-    Case("bool-null", [Call("toggle", {"on": False, "label": None, "ids": []})], tags=["args"]),
+    Case("bool-null", [Call("toggle", {"on": False, "limit": None, "ids": []})], tags=["args"],
+         note="false, null and an empty list (limit is integer-or-null, so null is unambiguous in every format)"),
     Case("json-looking-text", [W], before="Here is JSON: {\"a\": 1}. Now the call.", tags=["content"],
          note="braces in prose must not be mistaken for a call"),
     Case("no-call", [], before="I can answer without tools: it is sunny in Paris.", tags=["content"],
@@ -60,6 +61,6 @@ TOOLS = [
         ("move", {"dx": {"type": "number"}, "dy": {"type": "number"}, "scale": {"type": "number"}, "steps": {"type": "integer"}}),
         ("search", {"query": {"type": "string"}, "path": {"type": "string"}}),
         ("list_files", {}),
-        ("toggle", {"on": {"type": "boolean"}, "label": {"type": ["string", "null"]}, "ids": {"type": "array"}}),
+        ("toggle", {"on": {"type": "boolean"}, "limit": {"type": ["integer", "null"]}, "ids": {"type": "array"}}),
     ]
 ]

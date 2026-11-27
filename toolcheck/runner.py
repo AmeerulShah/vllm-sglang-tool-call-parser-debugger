@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from .cases import CASES, TOOLS
 from .chunking import STRATEGIES, one_token
 from . import faketok, realtok
-from .formats import CANNOT, FORMATS, PARSER_NAME, TOKENIZER
+from .formats import CANNOT, FORMATS, PARSER_NAME, SKIPPED, TOKENIZER
 from .minimize import describe, minimize
 
 
@@ -92,9 +92,10 @@ def _safe(fn, *a):
 def check_parser(engine, fmt_name, cases=CASES, strategies=STRATEGIES, tools=TOOLS, do_minimize=True):
     """`engine` provides run_nonstream(parser, markers, text, tools) and run_stream(..., split)."""
     fmt, markers = FORMATS[fmt_name]
-    parser = PARSER_NAME.get(fmt_name, fmt_name)
+    parser = engine.parser_name(fmt_name)
     tk = TOKENIZER.get(fmt_name)
     faketok.set_text_splitter(realtok.SPLITTERS[tk]() if tk else None)
+    faketok.set_skipped(SKIPPED[fmt_name] if fmt_name in SKIPPED else [])
     cannot = CANNOT.get(fmt_name, ())
     failures, runs = [], 0
     for case in cases:

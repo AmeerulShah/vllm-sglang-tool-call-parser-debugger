@@ -1,0 +1,353 @@
+{
+ "engine": "vllm",
+ "version": "0.20.2",
+ "parser": "glm47",
+ "runs": 336,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `<arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value></tool_call><tool_call>…<arg_key>…</arg_key><arg_value>…</arg_value></tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "<arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value></tool_call><tool_call>…<arg_key>…</arg_key><arg_value>…</arg_value></tool_call>",
+   "cases": [
+    "two-calls"
+   ],
+   "example": {
+    "parser": "glm47",
+    "case": "two-calls",
+    "note": "both calls must come back, in order",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>get_weather<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call><tool_call>get_time<arg_key>timezone</arg_key><arg_value>Europe/Paris</arg_value></tool_call>",
+    "errors": [
+     "call 0: no name",
+     "call 0: name None, expected 'get_weather'",
+     "call 0: arguments {} != expected {\"city\": \"Paris\", \"unit\": \"celsius\"}",
+     "call 1: arguments {} != expected {\"timezone\": \"Europe/Paris\"}"
+    ],
+    "deltas": [
+     "<tool_call>",
+     "get",
+     "_",
+     "weather",
+     "<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call><tool_call>get_time<arg_key>timezone</arg_key><arg_value>Europe/Paris</arg_value></tool_call>"
+    ],
+    "shared": [
+     "<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call><tool_call>get_time<arg_key>timezone</arg_key><arg_value>Europe/Paris</arg_value></tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Tool call dropped or extra when the server sends `<arg_key>…</arg_key><arg_value>…</arg_value></tool_call><tool_call>…<arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value></tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "<arg_key>…</arg_key><arg_value>…</arg_value></tool_call><tool_call>…<arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value></tool_call>",
+   "cases": [
+    "three-calls-text"
+   ],
+   "example": {
+    "parser": "glm47",
+    "case": "three-calls-text",
+    "note": "",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "Checking three things.<tool_call>get_weather<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call><tool_call>get_time<arg_key>timezone</arg_key><arg_value>UTC</arg_value></tool_call><tool_call>get_weather<arg_key>city</arg_key><arg_value>Tokyo</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call>",
+    "errors": [
+     "call 1: no name",
+     "call 1: name None, expected 'get_time'",
+     "call 1: arguments {} != expected {\"timezone\": \"UTC\"}",
+     "call 2: arguments {} != expected {\"city\": \"Tokyo\", \"unit\": \"celsius\"}"
+    ],
+    "deltas": [
+     "Checking",
+     " three",
+     " things",
+     ".",
+     "<tool_call>",
+     "get",
+     "_",
+     "weather",
+     "<arg_key>",
+     "city",
+     "</arg_key>",
+     "<arg_value>",
+     "Paris",
+     "</arg_value>",
+     "<arg_key>",
+     "unit",
+     "</arg_key>",
+     "<arg_value>",
+     "celsius",
+     "</arg_value>",
+     "</tool_call>",
+     "<tool_call>",
+     "get",
+     "_",
+     "time",
+     "<arg_key>timezone</arg_key><arg_value>UTC</arg_value></tool_call><tool_call>get_weather<arg_key>city</arg_key><arg_value>Tokyo</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call>"
+    ],
+    "shared": [
+     "<arg_key>timezone</arg_key><arg_value>UTC</arg_value></tool_call><tool_call>get_weather<arg_key>city</arg_key><arg_value>Tokyo</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Tool call dropped or extra whenever it streams, even one token at a time.",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "any split",
+   "cases": [
+    "empty-args"
+   ],
+   "example": {
+    "parser": "glm47",
+    "case": "empty-args",
+    "note": "a tool that takes no parameters",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "one_token",
+     "all_at_once",
+     "every_2",
+     "every_3",
+     "every_5",
+     "marker_with_neighbors",
+     "markers_together",
+     "random_0",
+     "random_1",
+     "random_2",
+     "random_3",
+     "random_4",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_9",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_15",
+     "random_16",
+     "random_17",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>list_files</tool_call>",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [],
+    "shared": [],
+    "one_token_ok": false
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `<arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value></tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "<arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value></tool_call>",
+   "cases": [
+    "single",
+    "text-before",
+    "unicode-quotes",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "glm47",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>get_weather<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call>",
+    "errors": [
+     "call 0: arguments {} != expected {\"city\": \"Paris\", \"unit\": \"celsius\"}"
+    ],
+    "deltas": [
+     "<tool_call>",
+     "get",
+     "_",
+     "weather",
+     "<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call>"
+    ],
+    "shared": [
+     "<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `<arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value></tool_call>…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "<arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value></tool_call>…",
+   "cases": [
+    "text-after"
+   ],
+   "example": {
+    "parser": "glm47",
+    "case": "text-after",
+    "note": "text after the call must stay in content, not leak into arguments",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>get_weather<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call>\nI will report back once it returns.",
+    "errors": [
+     "call 0: arguments {} != expected {\"city\": \"Paris\", \"unit\": \"celsius\"}"
+    ],
+    "deltas": [
+     "<tool_call>",
+     "get",
+     "_",
+     "weather",
+     "<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call>\nI will report back once it returns."
+    ],
+    "shared": [
+     "<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call>\nI will report back once it returns."
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `<arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value></tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "<arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value></tool_call>",
+   "cases": [
+    "nested-args",
+    "bool-null"
+   ],
+   "example": {
+    "parser": "glm47",
+    "case": "nested-args",
+    "note": "nested objects and arrays",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>create_event<arg_key>title</arg_key><arg_value>Sync</arg_value><arg_key>attendees</arg_key><arg_value>[{\"name\": \"Ana\", \"email\": \"ana@x.io\"}]</arg_value><arg_key>options</arg_key><arg_value>{\"remind\": true, \"minutes\": [5, 30]}</arg_value></tool_call>",
+    "errors": [
+     "call 0: arguments {} != expected {\"title\": \"Sync\", \"attendees\": [{\"name\": \"Ana\", \"email\": \"ana@x.io\"}], \"options\": {\"remind\": true, \"minutes\": [5, 30]}}"
+    ],
+    "deltas": [
+     "<tool_call>",
+     "create",
+     "_",
+     "event",
+     "<arg_key>title</arg_key><arg_value>Sync</arg_value><arg_key>attendees</arg_key><arg_value>[{\"name\": \"Ana\", \"email\": \"ana@x.io\"}]</arg_value><arg_key>options</arg_key><arg_value>{\"remind\": true, \"minutes\": [5, 30]}</arg_value></tool_call>"
+    ],
+    "shared": [
+     "<arg_key>title</arg_key><arg_value>Sync</arg_value><arg_key>attendees</arg_key><arg_value>[{\"name\": \"Ana\", \"email\": \"ana@x.io\"}]</arg_value><arg_key>options</arg_key><arg_value>{\"remind\": true, \"minutes\": [5, 30]}</arg_value></tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `<arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value></tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "<arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value><arg_key>…</arg_key><arg_value>…</arg_value></tool_call>",
+   "cases": [
+    "negative-and-float"
+   ],
+   "example": {
+    "parser": "glm47",
+    "case": "negative-and-float",
+    "note": "negative numbers, floats, zero",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>move<arg_key>dx</arg_key><arg_value>-3</arg_value><arg_key>dy</arg_key><arg_value>2.5</arg_value><arg_key>scale</arg_key><arg_value>-0.75</arg_value><arg_key>steps</arg_key><arg_value>0</arg_value></tool_call>",
+    "errors": [
+     "call 0: arguments {} != expected {\"dx\": -3, \"dy\": 2.5, \"scale\": -0.75, \"steps\": 0}"
+    ],
+    "deltas": [
+     "<tool_call>",
+     "move",
+     "<arg_key>dx</arg_key><arg_value>-3</arg_value><arg_key>dy</arg_key><arg_value>2.5</arg_value><arg_key>scale</arg_key><arg_value>-0.75</arg_value><arg_key>steps</arg_key><arg_value>0</arg_value></tool_call>"
+    ],
+    "shared": [
+     "<arg_key>dx</arg_key><arg_value>-3</arg_value><arg_key>dy</arg_key><arg_value>2.5</arg_value><arg_key>scale</arg_key><arg_value>-0.75</arg_value><arg_key>steps</arg_key><arg_value>0</arg_value></tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Streaming and non-streaming disagree on text whenever it streams, even one token at a time.",
+   "kind": "streaming and non-streaming disagree on text",
+   "mode": "streaming",
+   "trigger": "any split",
+   "cases": [
+    "text-after"
+   ],
+   "example": {
+    "parser": "glm47",
+    "case": "text-after",
+    "note": "text after the call must stay in content, not leak into arguments",
+    "kind": "streaming and non-streaming disagree on text",
+    "mode": "streaming",
+    "splits_failed": [
+     "one_token",
+     "every_2",
+     "every_3",
+     "every_5",
+     "marker_with_neighbors",
+     "markers_together",
+     "random_0",
+     "random_1",
+     "random_2",
+     "random_3",
+     "random_4",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_9",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_15",
+     "random_16",
+     "random_17",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>get_weather<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call>\nI will report back once it returns.",
+    "errors": [
+     "content '\\nI will report back once it returns.', expected ''"
+    ],
+    "deltas": [],
+    "shared": [],
+    "one_token_ok": false
+   }
+  }
+ ]
+}

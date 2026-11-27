@@ -1,0 +1,104 @@
+{
+ "engine": "sglang",
+ "version": "0.5.23",
+ "parser": "llama3_json",
+ "runs": 224,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…",
+   "cases": [
+    "two-calls"
+   ],
+   "example": {
+    "parser": "llama3",
+    "case": "two-calls",
+    "note": "both calls must come back, in order",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<|python_tag|>{\"name\": \"get_weather\", \"parameters\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}; {\"name\": \"get_time\", \"parameters\": {\"timezone\": \"Europe/Paris\"}}",
+    "errors": [
+     "expected 2 tool call(s), got 1"
+    ],
+    "deltas": [
+     "<|python_tag|>",
+     "{\"",
+     "name",
+     "\":",
+     " \"",
+     "get",
+     "_weather",
+     "\",",
+     " \"",
+     "parameters",
+     "\":",
+     " {\"",
+     "city",
+     "\":",
+     " \"",
+     "Paris",
+     "\",",
+     " \"",
+     "unit",
+     "\":",
+     " \"",
+     "celsius",
+     "\"}}; {\"name\": \"get_time\", \"parameters\": {\"timezone\": \"Europe/Paris\"}}"
+    ],
+    "shared": [
+     "\"}}; {\"name\": \"get_time\", \"parameters\": {\"timezone\": \"Europe/Paris\"}}"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "…",
+   "cases": [
+    "single",
+    "nested-args",
+    "negative-and-float",
+    "unicode-quotes",
+    "bool-null"
+   ],
+   "example": {
+    "parser": "llama3",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<|python_tag|>{\"name\": \"get_weather\", \"parameters\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}",
+    "errors": [
+     "call 0: arguments {} != expected {\"city\": \"Paris\", \"unit\": \"celsius\"}"
+    ],
+    "deltas": [
+     "<|python_tag|>",
+     "{\"",
+     "name",
+     "\":",
+     " \"",
+     "get",
+     "_weather",
+     "\", \"parameters\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}"
+    ],
+    "shared": [
+     "\", \"parameters\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}"
+    ],
+    "one_token_ok": true
+   }
+  }
+ ]
+}

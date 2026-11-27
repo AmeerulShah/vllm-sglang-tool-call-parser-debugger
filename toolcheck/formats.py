@@ -35,7 +35,8 @@ def mistral_pre_v11(case):
     """Older tokenizers (Mistral 7B v0.3, Nemo): [TOOL_CALLS][{name, arguments}, ...]."""
     if not case.calls:
         return case.before
-    return case.before + "[TOOL_CALLS]" + _j([{"name": c.name, "arguments": c.args} for c in case.calls])
+    # Mistral 7B v0.3 writes a space after the marker: "[TOOL_CALLS] [{...}]" (its tokenizer emits "▁[").
+    return case.before + "[TOOL_CALLS] " + _j([{"name": c.name, "arguments": c.args} for c in case.calls])
 
 
 def llama3_json(case):
@@ -97,6 +98,16 @@ def glm45(case):
     return s
 
 
+def glm47(case):
+    """GLM-4.7 / GLM-5: like GLM-4.5 but with no newlines between the parts."""
+    s = case.before
+    for c in case.calls:
+        body = "".join(f"<arg_key>{k}</arg_key><arg_value>{v if isinstance(v, str) else _j(v)}</arg_value>"
+                       for k, v in c.args.items())
+        s += f"<tool_call>{c.name}{body}</tool_call>"
+    return s
+
+
 def minimax_m2(case):
     s = case.before
     if not case.calls:
@@ -140,9 +151,9 @@ FORMATS = {
                                     "<｜tool▁call▁end｜>", "<｜tool▁sep｜>"]),
     "kimi_k2": (kimi_k2, ["<|tool_calls_section_begin|>", "<|tool_calls_section_end|>", "<|tool_call_begin|>",
                           "<|tool_call_end|>", "<|tool_call_argument_begin|>"]),
-    "minimax_m2": (minimax_m2, ["<minimax:tool_call>", "</minimax:tool_call>"]),
+    "minimax_m2": (minimax_m2, ["<minimax:tool_call>", "</minimax:tool_call>", "<think>", "</think>"]),
     "gemma4": (gemma4, ["<|tool_call>", "<tool_call|>", Q, "<|channel>", "<channel|>"]),
-    "glm47": (glm45, ["<tool_call>", "</tool_call>", "<arg_key>", "</arg_key>", "<arg_value>", "</arg_value>"]),
+    "glm47": (glm47, ["<tool_call>", "</tool_call>", "<arg_key>", "</arg_key>", "<arg_value>", "</arg_value>"]),
     "glm45": (glm45, ["<tool_call>", "</tool_call>", "<arg_key>", "</arg_key>", "<arg_value>", "</arg_value>"]),
 }
 
@@ -163,4 +174,13 @@ TOKENIZER = {
     "hermes": "qwen", "qwen3_coder": "qwen", "llama3_json": "llama3", "pythonic": "llama3",
     "deepseek_v3": "deepseek", "deepseek_v31": "deepseek",
     "mistral": "mistral-v7", "mistral_pre_v11": "mistral-v3",
+}
+
+# Markers the model's tokenizer flags "special": true (dropped when the server decodes with
+# skip_special_tokens). From each model's tokenizer_config.json; every other marker is an added
+# token with "special": false and always stays in the decoded text.
+SKIPPED = {
+    "llama3_json": ["<|python_tag|>", "<|eom_id|>", "<|eot_id|>"],          # Llama 3.1: special true
+    "mistral": ["[TOOL_CALLS]", "[ARGS]"], "mistral_pre_v11": ["[TOOL_CALLS]"],  # control tokens
+    "gemma4": None,  # not published per token; treated as special (vLLM's Gemma 4 parser turns skipping off)
 }

@@ -16,15 +16,30 @@ _PIECE = re.compile(r" ?[A-Za-z]+| ?\d{1,3}| ?[^\sA-Za-z\d]|\s+", re.S)
 _text_splitter = _PIECE.findall
 
 
+_default_skipped = None  # None: every marker is special
+
+
+def set_skipped(markers):
+    """Which markers decoding with skip_special_tokens drops, for tokenizers built from now on."""
+    global _default_skipped
+    _default_skipped = markers
+
+
 def set_text_splitter(fn):
     global _text_splitter
     _text_splitter = fn or _PIECE.findall
 
 
 class MarkerTokenizer:
-    def __init__(self, special_tokens, name="toolcheck/marker-tokenizer"):
+    def __init__(self, special_tokens, name="toolcheck/marker-tokenizer", skipped="default"):
+        """`special_tokens`: every marker, each one token. `skipped`: the markers the model's tokenizer
+        flags "special": true, which decoding with skip_special_tokens drops; the rest are added tokens
+        that always stay in the text (most tool markers: Qwen3, DeepSeek V3, GLM-4.5, Kimi K2, MiniMax-M2)."""
         self.name_or_path = name
         self._special = sorted(dict.fromkeys(special_tokens), key=len, reverse=True)
+        if skipped == "default":
+            skipped = _default_skipped
+        self._skipped = set(self._special if skipped is None else skipped)
         self._vocab: dict[str, int] = {}
         self._inv: dict[int, str] = {}
         for t in ["<s>", "</s>", "<unk>"] + self._special:
@@ -61,7 +76,7 @@ class MarkerTokenizer:
         if isinstance(ids, int):
             ids = [ids]
         return "".join(self._inv.get(i, "") for i in ids
-                       if not (skip_special_tokens and self._inv.get(i) in self._special))
+                       if not (skip_special_tokens and self._inv.get(i) in self._skipped))
 
     def convert_ids_to_tokens(self, ids, skip_special_tokens=False):
         if isinstance(ids, int):
@@ -86,11 +101,11 @@ class MarkerTokenizer:
 
     @property
     def all_special_tokens(self):
-        return list(self._special)
+        return [t for t in self._special if t in self._skipped]
 
     @property
     def all_special_ids(self):
-        return [self._vocab[t] for t in self._special]
+        return [self._vocab[t] for t in self._special if t in self._skipped]
 
     @property
     def added_tokens_encoder(self):

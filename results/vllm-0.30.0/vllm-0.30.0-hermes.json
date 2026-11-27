@@ -1,0 +1,8 @@
+{
+ "engine": "vllm",
+ "version": "0.30.0",
+ "parser": "hermes",
+ "runs": 336,
+ "cases": 12,
+ "problems": []
+}

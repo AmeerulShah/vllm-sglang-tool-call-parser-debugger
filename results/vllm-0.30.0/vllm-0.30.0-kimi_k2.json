@@ -1,0 +1,8 @@
+{
+ "engine": "vllm",
+ "version": "0.30.0",
+ "parser": "kimi_k2",
+ "runs": 336,
+ "cases": 12,
+ "problems": []
+}

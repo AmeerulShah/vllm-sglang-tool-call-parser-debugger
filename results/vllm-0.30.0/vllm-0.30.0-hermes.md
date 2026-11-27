@@ -1,0 +1,3 @@
+# toolcheck: vllm 0.30.0, `--tool-call-parser hermes`
+
+**Pass.** 336 runs over 12 cases, every stream split: every tool call, argument and text came back exactly as the model wrote it.

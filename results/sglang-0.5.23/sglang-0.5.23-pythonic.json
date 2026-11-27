@@ -1,0 +1,87 @@
+{
+ "engine": "sglang",
+ "version": "0.5.23",
+ "parser": "pythonic",
+ "runs": 224,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra without streaming.",
+   "kind": "tool call dropped or extra",
+   "mode": "non-streaming",
+   "trigger": "",
+   "cases": [
+    "negative-and-float"
+   ],
+   "example": {
+    "parser": "pythonic",
+    "case": "negative-and-float",
+    "note": "negative numbers, floats, zero",
+    "kind": "tool call dropped or extra",
+    "mode": "non-streaming",
+    "splits_failed": [],
+    "splits_total": 1,
+    "model_output": "[move(dx=-3, dy=2.5, scale=-0.75, steps=0)]",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [],
+    "shared": [],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Tool call dropped or extra whenever it streams, even one token at a time.",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "any split",
+   "cases": [
+    "negative-and-float"
+   ],
+   "example": {
+    "parser": "pythonic",
+    "case": "negative-and-float",
+    "note": "negative numbers, floats, zero",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "one_token",
+     "all_at_once",
+     "every_2",
+     "every_3",
+     "every_5",
+     "marker_with_neighbors",
+     "markers_together",
+     "random_0",
+     "random_1",
+     "random_2",
+     "random_3",
+     "random_4",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_9",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_15",
+     "random_16",
+     "random_17",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "[move(dx=-3, dy=2.5, scale=-0.75, steps=0)]",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [],
+    "shared": [],
+    "one_token_ok": false
+   }
+  }
+ ]
+}

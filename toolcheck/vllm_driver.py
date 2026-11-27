@@ -1,7 +1,10 @@
-"""Drive vLLM's real parser code exactly as its OpenAI server does.
+"""Drive vLLM's real parser code exactly as its OpenAI server does, in the version installed.
 
-Non-streaming: `parser.parse(text, request, ...)` (serving.py).
-Streaming: one `ChatStreamProcessor` per request, `step()` per delta (stream_processor.py).
+Non-streaming: `parser.parse(text, request, ...)` (serving.py), or the tool parser's
+`extract_tool_calls` in versions before `parse()`.
+Streaming: one `ChatStreamProcessor` per request, `step()` per delta (0.31+); `parse_delta(...,
+finished=)` before that; and in earlier versions `parse_delta` plus the server's own end-of-stream
+argument flush.
 """
 from __future__ import annotations
 
@@ -10,31 +13,23 @@ import signal
 import traceback
 from contextlib import contextmanager
 
+import inspect
+import json as _json
+
 from vllm.entrypoints.openai.chat_completion.protocol import ChatCompletionRequest
-from vllm.entrypoints.openai.chat_completion.stream_processor import ChatStreamProcessor
 from vllm.parser.parser_manager import ParserManager
 
-from .faketok import MarkerTokenizer
+try:  # 0.31+: the server wraps each choice in a ChatStreamProcessor
+    from vllm.entrypoints.openai.chat_completion.stream_processor import ChatStreamProcessor
+except ImportError:
+    ChatStreamProcessor = None
 
+from .faketok import MarkerTokenizer
+from .util import Timeout, time_limit  # noqa: F401
 
 PROMPT_IDS = [0]  # the server passes the rendered prompt ids; parsers read them for reasoning state
 
 
-class Timeout(Exception):
-    pass
-
-
-@contextmanager
-def time_limit(sec):
-    def h(*a):
-        raise Timeout(f"no result within {sec} s (hang)")
-    old = signal.signal(signal.SIGALRM, h)
-    signal.alarm(sec)
-    try:
-        yield
-    finally:
-        signal.alarm(0)
-        signal.signal(signal.SIGALRM, old)
 
 
 def make_request(tools, stream):
@@ -44,13 +39,58 @@ def make_request(tools, stream):
 
 def build(parser_name, markers, reasoning_parser=None):
     tok = MarkerTokenizer(markers)
-    cls = ParserManager.get_parser(tool_parser_name=parser_name, reasoning_parser_name=reasoning_parser,
-                                   enable_auto_tools=True, tokenizer=tok)
+    kw = dict(tool_parser_name=parser_name, reasoning_parser_name=reasoning_parser, enable_auto_tools=True,
+              tokenizer=tok)
+    accepted = inspect.signature(ParserManager.get_parser).parameters
+    cls = ParserManager.get_parser(**{k: v for k, v in kw.items() if k in accepted})
     return tok, cls
+
+
+def _server_source():
+    # Read, don't import: the server module pulls in the whole engine.
+    import importlib.util
+    import os
+    base = os.path.dirname(importlib.util.find_spec("vllm").origin)
+    with open(os.path.join(base, "entrypoints", "openai", "chat_completion", "serving.py")) as fh:
+        return fh.read()
+
+
+_SRC = _server_source()
+_SERVER_USES_PARSE = "parser.parse(" in _SRC
+_PARSE_DELTA_HAS_FINISHED = "finished=output.finish_reason" in _SRC or ChatStreamProcessor is not None
+
+
+def _legacy_flush(p, d):
+    """Replicates `_should_check_for_unstreamed_tool_arg_tokens` + `_create_remaining_args_delta`
+    from serving.py of versions without `finished=`: on the last chunk the server sends whatever
+    part of the arguments the parser has not streamed, replacing that chunk's delta."""
+    from vllm.entrypoints.openai.engine.protocol import DeltaFunctionCall, DeltaMessage, DeltaToolCall
+    tp = getattr(p, "tool_parser", None)
+    if not (tp and d and d.tool_calls and d.tool_calls[0] and d.tool_calls[0].function
+            and d.tool_calls[0].function.arguments is not None and len(tp.prev_tool_call_arr) > 0):
+        return d
+    index = len(tp.prev_tool_call_arr) - 1
+    latest = len(d.tool_calls[0].function.arguments) if isinstance(d.tool_calls[0].function.arguments, str) else 0
+    args = tp.prev_tool_call_arr[index].get("arguments", {})
+    expected = args if isinstance(args, str) else _json.dumps(args, ensure_ascii=False)
+    actual = tp.streamed_args_for_tool[index]
+    if latest > 0:
+        actual = actual[:-latest]
+    orig = next((tc for tc in d.tool_calls if tc.index == index), None)
+    fn = orig.function if orig else None
+    return DeltaMessage(tool_calls=[DeltaToolCall(index=index, id=orig.id if orig else None,
+                                                  type=orig.type if orig else None,
+                                                  function=DeltaFunctionCall(name=fn.name if fn else None,
+                                                                             arguments=expected.replace(actual, "", 1)))])
 
 
 def pieces(markers, text):
     return MarkerTokenizer(markers).tokenize_pieces(text)
+
+
+def parser_name(fmt_name):
+    from .formats import PARSER_NAME
+    return PARSER_NAME.get(fmt_name, fmt_name)
 
 
 def supports(fmt_name):
@@ -73,7 +113,11 @@ def run_nonstream(parser_name, markers, text, tools, reasoning_parser=None):
     req = p.adjust_request(req)
     ids = tok.encode(text)
     with time_limit(10):
-        reasoning, content, calls = p.parse(text, req, enable_auto_tools=True, model_output_token_ids=ids)
+        if _SERVER_USES_PARSE:
+            reasoning, content, calls = p.parse(text, req, enable_auto_tools=True, model_output_token_ids=ids)
+        else:  # <= 0.2x: serving.py calls tool_parser_cls(tokenizer, tools).extract_tool_calls(content, request)
+            info = p.tool_parser.extract_tool_calls(text, request=req)
+            reasoning, content, calls = None, info.content, [tc.function for tc in info.tool_calls or []]
     return {"reasoning": reasoning or "", "content": content or "",
             "calls": [{"name": c.name, "arguments": c.arguments} for c in (calls or [])], "problems": []}
 
@@ -84,7 +128,7 @@ def run_stream(parser_name, markers, text, tools, split, reasoning_parser=None):
     req = make_request(tools, stream=True)
     p = cls(tok, req.tools)
     req = p.adjust_request(req)
-    proc = ChatStreamProcessor(req, p, enable_auto_tools=True, parser_cls=cls)
+    proc = ChatStreamProcessor(req, p, enable_auto_tools=True, parser_cls=cls) if ChatStreamProcessor else None
     pieces = tok.tokenize_pieces(text)
     groups = split(pieces, set(markers))
     content, reasoning, calls, problems = "", "", [], []
@@ -94,8 +138,15 @@ def run_stream(parser_name, markers, text, tools, split, reasoning_parser=None):
             ids = [tok.convert_tokens_to_ids(x) for x in g]
             delta_text = tok.decode(ids, skip_special_tokens=skip_special)
             fin = "stop" if gi == len(groups) - 1 else None
-            step = proc.step(delta_text, ids, fin, PROMPT_IDS)
-            d = step.delta
+            if proc is not None:
+                d = proc.step(delta_text, ids, fin, PROMPT_IDS).delta
+            elif _PARSE_DELTA_HAS_FINISHED:  # 0.2x-0.30: serving.py calls parse_delta(..., finished=)
+                d = p.parse_delta(delta_text=delta_text, delta_token_ids=ids, request=req,
+                                  prompt_token_ids=PROMPT_IDS, finished=fin is not None)
+            else:  # earlier: parse_delta, then the server's own end-of-stream argument flush
+                d = p.parse_delta(delta_text=delta_text, delta_token_ids=ids, request=req, prompt_token_ids=PROMPT_IDS)
+                if fin:
+                    d = _legacy_flush(p, d)
             if d is None:
                 continue
             content += d.content or ""
