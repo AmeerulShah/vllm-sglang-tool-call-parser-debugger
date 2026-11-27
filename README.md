@@ -63,7 +63,12 @@ toolcall-check watch --server http://localhost:8000 --port 8001    # then use ht
 
 **3. Offline, from the raw output:** `--output raw.txt` takes the model's text with special tokens kept. `--response resp.json --tokenizer <model>` takes a saved response to a request sent with `"return_token_ids": true`. The parser is detected from the output if you leave out `--parser`. To try it, `examples/` has three outputs from real issues: `toolcall-check --output examples/wrong-parser.txt --parser llama3_json`.
 
-**4. Before an engine upgrade:** `--parser NAME` or `--all`. This runs 12 test cases written in each model's real format through that version's parsers, once without streaming and under 27 ways of splitting the stream. Every failure is shrunk to the tokens that trigger it. Exit code 0 means everything passed, so it works as a CI gate.
+**4. Before an engine upgrade:** `--parser NAME` or `--all`. This runs 12 test cases written in each model's real format through that version's parsers, once without streaming and under 27 ways of splitting the stream. Every failure is shrunk to the tokens that trigger it. Exit code 0 means everything passed, so it works as a CI gate:
+
+```yaml
+- run: pip install vllm==0.34.0 toolcall-check    # the version you plan to deploy
+- run: toolcall-check --engine vllm --parser qwen3_coder
+```
 
 ## Why
 

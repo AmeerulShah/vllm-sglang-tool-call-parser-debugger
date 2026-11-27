@@ -75,8 +75,10 @@ def _args(c):
     return s if len(s) < 80 else s[:77] + "..."
 
 
-def calls_line(calls, content=None):
-    parts = [f"{c.get('name')}({_args(c)})" for c in calls or []]
+def calls_line(calls, content=None, reasoning=None):
+    th = " ".join((reasoning or "").split())
+    parts = [f'thinking "{th[:40]}{"..." if len(th) > 40 else ""}"'] if th else []
+    parts += [f"{c.get('name')}({_args(c)})" for c in calls or []]
     text = " ".join((content or "").split())
     if text:
         parts.append(f'text "{text[:60]}{"..." if len(text) > 60 else ""}"')
@@ -103,7 +105,9 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
     confirmed = (stream_got is not None and stream_diff and exact is not None and exact["diff"]
                  and not compare_results(exact["got"], stream_got))
     if confirmed:
-        L.append(RED("✗ ") + BOLD(f"Your server streamed a wrong result, and the {r['parser']} parser causes it: "
+        who = (f"the {r['reasoning_parser']} reasoning parser" if r.get("reasoning_parser") and
+               all(d.startswith("reasoning_content") for d in exact["diff"]) else f"the {r['parser']} parser")
+        L.append(RED("✗ ") + BOLD(f"Your server streamed a wrong result, and {who} causes it: "
                                   + "; ".join(exact["diff"][:2]) + "."))
         others = {e for x in r.get("streaming", []) for e in x["errors"]} - set(exact["diff"])
         if others or r.get("non_streaming_vs_output"):
@@ -119,7 +123,7 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
     ns = r.get("non_streaming") or {}
 
     def row(label, res, mark="", note=""):
-        L.append(f"  {label:<26}{calls_line(res.get('calls'), res.get('content'))}" + (f"  [{mark}]" if mark else "")
+        L.append(f"  {label:<26}{calls_line(res.get('calls'), res.get('content'), res.get('reasoning'))}" + (f"  [{mark}]" if mark else "")
                  + (f" {DIM(note)}" if note else ""))
 
     if exp:

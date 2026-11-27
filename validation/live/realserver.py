@@ -1,7 +1,7 @@
 """vLLM's real OpenAI server (its FastAPI app, chat/tokenize/version routes, parsers, stream processor),
 with the model replaced by a scripted engine that emits chosen token ids in chosen groups per step.
 
-    python realserver.py PORT PARSER SCRIPT.json
+    python realserver.py PORT PARSER SCRIPT.json [REASONING_PARSER]
 SCRIPT.json: {"text": raw output, "steps": [n_tokens_per_step, ...]} or {"chunks": [text per engine step, ...]}
 Needs vLLM's sources importable and its server deps (prometheus-fastapi-instrumentator,
 model-hosting-container-standards). VLLM_TARGET_DEVICE=cpu; the platform check is skipped since no model runs.
@@ -9,6 +9,7 @@ model-hosting-container-standards). VLLM_TARGET_DEVICE=cpu; the platform check i
 import asyncio, json, os, sys
 os.environ.setdefault("VLLM_TARGET_DEVICE", "cpu")
 port, parser, script = int(sys.argv[1]), sys.argv[2], json.load(open(sys.argv[3]))
+reasoning = sys.argv[4:5]
 
 import vllm.platforms as _platforms
 from vllm.platforms.cpu import CpuPlatform
@@ -30,8 +31,15 @@ from vllm.sampling_params import RequestOutputKind
 
 args = make_arg_parser(FlexibleArgumentParser()).parse_args(
     ["--model", os.environ.get("TINY_MODEL", os.path.join(os.path.dirname(os.path.abspath(__file__)), "model")), "--served-model-name", "tiny",
-     "--enable-auto-tool-choice", "--tool-call-parser", parser, "--port", str(port)])
-mc = AsyncEngineArgs.from_cli_args(args).create_model_config()
+     "--enable-auto-tool-choice", "--tool-call-parser", parser, "--port", str(port)]
+    + (["--reasoning-parser", reasoning[0]] if reasoning else []))
+ea = AsyncEngineArgs.from_cli_args(args)
+mc = ea.create_model_config()
+if hasattr(ea, "create_structured_outputs_config"):  # merges --reasoning-parser, as vLLM's engine config does
+    args.structured_outputs_config = ea.create_structured_outputs_config()
+elif getattr(ea, "structured_outputs_config", None) is not None and getattr(ea, "reasoning_parser", None):
+    ea.structured_outputs_config.reasoning_parser = ea.reasoning_parser
+    args.structured_outputs_config = ea.structured_outputs_config
 vc = VllmConfig(model_config=mc)
 renderer = renderer_from_config(vc)
 tok = renderer.get_tokenizer() if hasattr(renderer, "get_tokenizer") else renderer.tokenizer

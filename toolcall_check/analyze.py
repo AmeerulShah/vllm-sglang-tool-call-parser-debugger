@@ -55,6 +55,7 @@ def analyze(engine, engine_name, version, text, *, out, parser=None, tools=None,
                f"covers the tool-call parser, so it does not apply to this request.")
         return 2, None, msg, None
     r = diagnose(engine, fmt, text, tools)
+    r["reasoning_parser"] = reasoning_parser
     exp = r.get("expected")
     server_diff = stream_diff = exact = None
     if server_got is not None and exp:

@@ -157,9 +157,14 @@ def run_nonstream(parser_name, markers, text, tools, reasoning_parser=None):
     with time_limit(10):
         if _SERVER_USES_PARSE:
             reasoning, content, calls = p.parse(text, req, enable_auto_tools=True, model_output_token_ids=ids)
-        else:  # <= 0.2x: serving.py calls tool_parser_cls(tokenizer, tools).extract_tool_calls(content, request)
-            info = p.tool_parser.extract_tool_calls(text, request=req)
-            reasoning, content, calls = None, info.content, [tc.function for tc in info.tool_calls or []]
+        else:  # <= 0.2x full generator: reasoning parser first, then the tool parser on the content only
+            reasoning, content = None, text
+            if reasoning_parser and getattr(p, "reasoning_parser", None) is not None:
+                reasoning, content = p.extract_reasoning(text, req)
+            info = p.tool_parser.extract_tool_calls(content if content is not None else "", request=req)
+            calls = [tc.function for tc in info.tool_calls or []] if info.tools_called else []
+            if info.tools_called:
+                content = info.content
     return {"reasoning": reasoning or "", "content": content or "",
             "calls": [{"name": c.name, "arguments": c.arguments} for c in (calls or [])], "problems": []}
 

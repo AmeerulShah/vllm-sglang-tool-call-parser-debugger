@@ -54,6 +54,16 @@ S = [
      "call lost (multi-token step)"),
     ("same DeepSeek V3.1 output, 1 token per step", "deepseek_v31", one_per_step(DS), [W], True,
      "server correct this time; at risk when several tokens share a delta"),
+    ("reasoning: qwen3 + hermes, thinking then a call, 3 tokens per step", "hermes",
+     {"text": "<think>The user wants the weather.</think>\n\n" + CALL, "steps": [3] * 99}, [W], True,
+     {"0.20": "server correct this time; at risk: thinking cut when its end shares a delta with </think>",
+      "": "correct"}, "qwen3"),
+    ("reasoning: last thinking token and </think> in one step", "hermes",
+     {"chunks": ["<think>", "The user wants the weather", ".</think>", "\n\n", CALL]}, [W], True,
+     {"0.20": "thinking cut (multi-token step)", "": "correct"}, "qwen3"),
+    ("vllm#58147: qwen3 + qwen3_coder, quoted markup inside the thinking", "qwen3_coder",
+     one_per_step([corpus("vllm#58147")["output"]]), corpus("vllm#58147")["tools"], True,
+     "call to a tool not in the request", "qwen3"),
     ("new: DeepSeek V3.1 text end and call start in one step", "deepseek_v31",
      {"chunks": ["Let me check that", " for you." + DS[0] + DS[1], "get_weather", "<｜tool▁sep｜>", '{"city": "Paris"}',
                  "<｜tool▁call▁end｜>", DS[4]]}, [W], True, "text cut (multi-token step)"),
@@ -64,14 +74,14 @@ def main(only):
     model = tempfile.mkdtemp(prefix="tiny-model-")
     subprocess.run([sys.executable, os.path.join(HERE, "mkmodel.py"), model], check=True, capture_output=True)
     port = 8040
-    for name, parser, script, tools, stream, expect in S:
+    for name, parser, script, tools, stream, expect, *rp in S:
         if only and not any(o in name for o in only):
             continue
         port += 1
         work = tempfile.mkdtemp()
         json.dump(script, open(os.path.join(work, "script.json"), "w"))
         srv = subprocess.Popen([sys.executable, os.path.join(HERE, "realserver.py"), str(port), parser,
-                                os.path.join(work, "script.json")],
+                                os.path.join(work, "script.json")] + rp,
                                env=dict(os.environ, VLLM_TARGET_DEVICE="cpu", PYTHONPATH=SRC, TINY_MODEL=model),
                                stdout=subprocess.DEVNULL, stderr=open(os.path.join(work, "server.log"), "w"))
         for _ in range(180):
@@ -88,6 +98,9 @@ def main(only):
                            env=dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in (ROOT, SRC) if p), NO_COLOR="1"))
         srv.terminate()
         srv.wait()
+        if isinstance(expect, dict):  # some bugs exist only in some versions
+            v = r.stdout.split(" · ")[1].split()[-1] if " · " in r.stdout else ""
+            expect = next(e for k, e in expect.items() if v.startswith(k))
         print(f"### {name}\nexpected: {expect} · exit {r.returncode}\n\n```text\n{r.stdout.strip()}\n{r.stderr[-600:]}```\n",
               flush=True)
 
