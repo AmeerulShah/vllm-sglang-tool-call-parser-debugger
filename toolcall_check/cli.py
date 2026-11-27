@@ -2,6 +2,7 @@
 
 Why is my agent's tool call wrong?
     toolcall-check --server http://localhost:8000 --request failing_request.json
+    toolcall-check watch --server http://localhost:8000      # proxy on :8001 checks every tool call
     toolcall-check --output raw_output.txt --parser hermes          # offline, raw model output
 Is this engine version safe for my parser?
     toolcall-check --engine vllm --parser deepseek_v31
@@ -42,8 +43,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="toolcall-check", description=__doc__.splitlines()[0],
                                  epilog="\n".join(__doc__.splitlines()[2:]),
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", nargs="?", choices=["diagnose", "check", "list"],
-                    help="optional; the flags decide what runs (list = --list)")
+    ap.add_argument("command", nargs="?", choices=["diagnose", "check", "list", "watch"],
+                    help="watch: a proxy that checks every tool call your agent makes (needs --server); "
+                         "the others are optional, the flags decide what runs")
+    ap.add_argument("--port", type=int, default=8001, help="with watch: the port your agent connects to")
     ap.add_argument("--engine", choices=["vllm", "sglang"], help="default: the --server's engine, else vllm")
     ap.add_argument("--parser", help="the --tool-call-parser your server uses (engine name, e.g. hermes, "
                                      "deepseekv31); with --output/--server it can be omitted or 'auto'")
@@ -73,8 +76,8 @@ def main(argv=None):
     server = None
     if a.server:
         from .capture import server_info
-        if not a.request:
-            ap.error("--server needs --request FILE (the chat request that goes wrong)")
+        if not a.request and a.command != "watch":
+            ap.error("--server needs --request FILE (the chat request that goes wrong), or the watch command")
         server = server_info(a.server, a.api_key)
         a.engine = a.engine or server["engine"]
         a.parser = a.parser or server["parser"]
@@ -93,6 +96,14 @@ def main(argv=None):
         sys.exit(f"reasoning pair {a.reasoning!r} not supported here; see --list")
     version = engine.version()
 
+    if a.command == "watch":
+        if not a.server:
+            ap.error("watch needs --server URL (the server your agent uses now)")
+        if server.get("version") and server["version"].split("+")[0] != str(version).split("+")[0]:
+            print(f"note: your server runs {server['engine']} {server['version']}; the checks use {a.engine} "
+                  f"{version}'s parser code. Install {a.engine}=={server['version']} here for exact replays.\n")
+        from .watch import run
+        return run(a, engine, version, server)
     if a.server or a.response or a.output:
         return _diagnose(a, ap, engine, version, server)
     from .ui import resolve_parser
@@ -133,9 +144,7 @@ def main(argv=None):
 
 
 def _diagnose(a, ap, engine, version, server):
-    from .diagnose import compare_expected, diagnose, to_markdown as diag_md
-    from .ui import resolve_parser, summary
-    notes, server_got, server_diff, tools = [], None, None, None
+    notes, server_got, tools = [], None, None
     os.makedirs(a.out, exist_ok=True)
     stream_got, chunks, multi, request = None, None, 0, {}
     if a.server:
@@ -175,62 +184,14 @@ def _diagnose(a, ap, engine, version, server):
     if a.tools:
         tools = json.load(open(a.tools))
         tools = tools.get("tools", tools) if isinstance(tools, dict) else tools
-    fmt, note = resolve_parser(engine, a.parser, text)
-    if note:
-        notes.append(note)
-    seen_reasoning = any((x or {}).get("reasoning") for x in (server_got, stream_got))
-    if not a.reasoning_parser and seen_reasoning and "</think>" in text:
-        a.reasoning_parser = "qwen3"
-        notes.append("your server returned reasoning_content but no --reasoning-parser was given: assuming "
-                     "<think>...</think> reasoning (qwen3); pass --reasoning-parser NAME for an exact check")
-    if a.reasoning_parser:
-        prompt_think = a.prompt_think or ("</think>" in text and not text.lstrip().startswith("<think>"))
-        if prompt_think and not a.prompt_think:
-            notes.append("the output has </think> without <think>: assuming the chat template opens thinking "
-                         "in the prompt")
-        engine.set_request_options(reasoning_parser=a.reasoning_parser, prompt_think=prompt_think,
-                                   chat_template_kwargs=request.get("chat_template_kwargs") or {"enable_thinking": True})
-    tc = request.get("tool_choice")
-    if hasattr(engine, "parser_used") and not engine.parser_used(fmt, tc):
-        print(f"With tool_choice {json.dumps(tc)}, {a.engine} {version} does not run the {engine.parser_name(fmt)} "
-              f"parser: it constrains the output and reads the calls itself. This check covers the tool-call parser, "
-              f"so it does not apply to this request. The raw output is saved in {a.output}.")
-        return 2
-    r = diagnose(engine, fmt, text, tools)
-    exp = r.get("expected")
-    if server_got is not None and exp:
-        server_diff = compare_expected(exp, server_got, tools)
-        r["server_returned"], r["server_vs_output"] = server_got, server_diff
-    stream_diff, exact = None, None
-    if stream_got is not None and exp:
-        stream_diff = compare_expected(exp, stream_got, tools)
-        r["server_streamed"], r["server_streamed_vs_output"] = stream_got, stream_diff
-    if chunks:
-        exact = replay_deltas(engine, r["format"], text, tools, chunks, exp)
-        exact["multi_token_deltas"] = multi
-        r["exact_deltas"] = exact
-    md = diag_md(a.engine, version, r, text)
-    base = os.path.join(a.out, f"{a.engine}-{version}-{r['parser']}-output")
-    open(base + ".md", "w").write(md)
-    json.dump(r, open(base + ".json", "w"), ensure_ascii=False, indent=1, default=str)
-    if not a.quiet:
-        print(md if a.markdown else summary(r, engine_name=a.engine, version=version, server=server,
-                                            server_got=server_got, server_diff=server_diff, notes=notes,
-                                            stream_got=stream_got, stream_diff=stream_diff, exact=exact,
-                                            report=os.path.abspath(base + ".md")))
-    bad = server_diff or stream_diff or (exact and exact["diff"])
-    return 0 if "handles this output correctly" in r["verdict"] and not bad else 1
-
-
-def replay_deltas(engine, fmt, text, tools, chunks, exp):
-    """Replay the parser with the server's own delta boundaries."""
-    from .diagnose import _markers, _safe, compare_expected, configure
-    configure(fmt)
-    markers = _markers(fmt)
-    groups = [engine.pieces(markers, c) for c in chunks]
-    got, crash = _safe(engine.run_stream, engine.parser_name(fmt), markers, text, tools, lambda p, m: groups)
-    diff = [crash] if crash else (compare_expected(exp, got, tools) if exp else [])
-    return {"deltas": chunks, "got": got, "diff": diff}
+    from .analyze import analyze
+    code, r, term, _ = analyze(engine, a.engine, version, text, out=a.out, parser=a.parser, tools=tools,
+                               request=request, server=server, server_got=server_got, stream_got=stream_got,
+                               chunks=chunks, multi=multi, notes=notes, reasoning_parser=a.reasoning_parser,
+                               prompt_think=a.prompt_think, markdown=a.markdown)
+    if not a.quiet or code == 2:
+        print(term + (f" The raw output is saved in {a.output}." if code == 2 else ""))
+    return code
 
 
 if __name__ == "__main__":

@@ -47,7 +47,7 @@ One verdict, with the fix:
 
 Every run also writes a markdown report, ready to attach to an upstream issue.
 
-## Three ways to run it
+## Four ways to run it
 
 **1. Against your running server** (`--server URL --request FILE`). toolcall-check reads the engine, version and, on SGLang, the parser from the server. It shows what your server returned next to what the model wrote. If the request streams on vLLM, it also replays the parser with your server's own delta boundaries, and tells you whether that reproduces what your client got. The engine version installed here should match the server's; it warns you if it doesn't. The simplest way is to run it inside the server's container:
 
@@ -55,9 +55,15 @@ Every run also writes a markdown report, ready to attach to an upstream issue.
 docker exec -i <container> sh -c 'pip install -q toolcall-check && toolcall-check --server http://localhost:8000 --request -' < failing_request.json
 ```
 
-**2. Offline, from the raw output.** `--output raw.txt` takes the model's text with special tokens kept. `--response resp.json --tokenizer <model>` takes a saved response to a request sent with `"return_token_ids": true`. The parser is detected from the output if you leave out `--parser`. To try it, `examples/` has three outputs from real issues: `toolcall-check --output examples/wrong-parser.txt --parser llama3_json`.
+**2. Watch every tool call your agent makes** (`watch --server URL`). A pass-through proxy: point your agent at it instead of the server, and it checks each tool-calling response as it happens, without slowing the stream. Your client gets the server's response unchanged. When a response comes back wrong, it prints the verdict and saves a report with the request and the raw output. So you don't need to know which request failed. Tested with the official `openai` client in front of vLLM's real server (`validation/live/WATCH.md`).
 
-**3. Before an engine upgrade** (`--parser NAME` or `--all`). This runs 12 test cases written in each model's real format through that version's parsers, once without streaming and under 27 ways of splitting the stream. Every failure is shrunk to the tokens that trigger it. Exit code 0 means everything passed, so it works as a CI gate.
+```bash
+toolcall-check watch --server http://localhost:8000 --port 8001    # then use http://localhost:8001/v1
+```
+
+**3. Offline, from the raw output.** `--output raw.txt` takes the model's text with special tokens kept. `--response resp.json --tokenizer <model>` takes a saved response to a request sent with `"return_token_ids": true`. The parser is detected from the output if you leave out `--parser`. To try it, `examples/` has three outputs from real issues: `toolcall-check --output examples/wrong-parser.txt --parser llama3_json`.
+
+**4. Before an engine upgrade** (`--parser NAME` or `--all`). This runs 12 test cases written in each model's real format through that version's parsers, once without streaming and under 27 ways of splitting the stream. Every failure is shrunk to the tokens that trigger it. Exit code 0 means everything passed, so it works as a CI gate.
 
 ## Why
 
