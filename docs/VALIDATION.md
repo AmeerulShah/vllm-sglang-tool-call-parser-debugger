@@ -1,6 +1,30 @@
 # Validation: does toolcall-check catch the bugs users actually hit?
 
-Three tests, all reproducible with the commands at the end. The raw output is in `results/` and `validation/`.
+Four tests, all reproducible with the commands at the end. The raw output is in `results/` and `validation/`.
+
+## 0. Real users: does it take someone from symptom to fix?
+
+I took 40 random tool-call issues from vLLM and SGLang, read each one, and labelled its real cause. Then I ran the tool the way that user would.
+
+**Before:** the first version solved 2 of 39 end to end. Most users arrive with a symptom and their own output, and the real causes were things that version didn't check: reasoning parsers, the wrong parser choice, unusual output, missing formats.
+
+**What I built in response:**
+- `--output` and `--response`: check the user's own output.
+- Reasoning + tool parser pairs.
+- `id` and `type` checks on streamed calls.
+- Fix advice in every report.
+- Three more formats: DeepSeek V3.2/V4 DSML, Jamba, InternLM2.
+
+**After:**
+
+| Status | Reports |
+|---|---:|
+| Cause and fix found, verified on the user's own output or exact scenario | 8 |
+| Covered, but not verifiable here (no raw output posted, or a version older than 0.20) | 7 |
+| Outside what a parser check can see (request handling, GPU-side corruption) | 10 |
+| Not yet covered (gpt-oss Harmony, Seed-OSS and other formats, named `tool_choice`, …) | 14 |
+
+Per-issue table and examples: [validation/user_sample_scoring.md](../validation/user_sample_scoring.md). The users' outputs are in `validation/user_outputs/`.
 
 ## 1. Exact replays: the reporters' own inputs give the reporters' own symptoms
 
