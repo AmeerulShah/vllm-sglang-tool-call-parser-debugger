@@ -20,7 +20,7 @@ Cause: in `extract_tool_calls_streaming`, the "starting a new tool call" branch 
 
 Same bug class, already open in SGLang: sgl-project/sglang#42136. Related, in the same parsers: #48020, #48342.
 
-Tested on v0.34.0, v0.30.0 and v0.20.2.
+Tested on v0.34.0, v0.30.0 and v0.20.2, also through vLLM's own OpenAI server with a scripted engine that emits ` for you.<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>` in one step: the client receives `Let me check that` instead of `Let me check that for you.` (toolcall-check `validation/live/`, scenario "new: DeepSeek V3.1 text end and call start in one step").
 
 Found with toolcall-check, which runs vLLM's parsers under every stream split and shrinks each failure to the tokens that trigger it.
 
