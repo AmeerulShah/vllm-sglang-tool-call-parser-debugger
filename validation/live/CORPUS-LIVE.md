@@ -1,7 +1,6 @@
 # The real-output corpus through vLLM's real server
 
-Every vLLM entry in `validation/real/corpus.py` (28 issues), on each version it lists (41 server runs on 0.20.2, 0.27.1, 0.30.0 and 0.34.0). `realserver.py` serves the reported model output from a scripted engine, 3 tokens per step, with the reporter's tool and reasoning parsers; `toolcall-check --server` checks it without and with streaming. Each line compares what the server sent with toolcall-check's replay. Reproduce: `python validation/live/corpus_live.py`.
-
+Every vLLM entry in `validation/real/corpus.py` (29 issues), on each version it lists (43 server runs on 0.20.2, 0.27.1, 0.30.0 and 0.34.0). `realserver.py` serves the reported model output from a scripted engine, 3 tokens per step, with the reporter's tool and reasoning parsers; `toolcall-check --server` checks it without and with streaming. Each line compares what the server sent with toolcall-check's replay. Reproduce: `python validation/live/corpus_live.py`.
 ### vllm#17161 on 0.20.2 (llama3_json)
 - non-streamed: replay = server. Server: `get_current_weather({"location": "Boston", "unit": "fahrenheit"})`. Replay: `get_current_weather({"location": "Boston", "unit": "fahrenheit"})`. Verdict: ✗ This output is in hermes's format, not llama3_json's: the model called `get_current_weather`, and the llama3_json parser is not built for it: it picks up the call without streaming here, but that is not reliable.
 - streamed: replay = server. Server: `text "<tool_call> {"name": "get_current_weather", "arguments": {"l..."`. Replay: `text "<tool_call> {"name": "get_current_weather", "arguments": {"l..."`. Verdict: ✗ This output is in hermes's format, not llama3_json's: the model called `get_current_weather`, and the llama3_json parser is not built for it: it picks up the call without streaming here, but that is not reliable.
@@ -20,11 +19,11 @@ Every vLLM entry in `validation/real/corpus.py` (28 issues), on each version it 
 
 ### vllm#57699 on 0.30.0 (qwen3_coder)
 - non-streamed: replay = server. Server: `ThinQ_Connect({})`. Replay: `ThinQ_Connect({})`. Verdict: ✗ Without streaming, the qwen3_coder parser gets this output wrong: call 0 (`ThinQ_Connect`) is missing parameter(s) `body`. With streaming, at any delta size, the qwen3_coder parser gets it wrong too: call 0 (`ThinQ_Con
-- streamed: replay = server. Server: `ThinQ_Connect({"body": )`. Replay: `ThinQ_Connect({"body": )`. Verdict: ✗ Your server streamed a wrong result, and the qwen3_coder parser causes it: call 0 (`ThinQ_Connect`) arguments are not valid JSON: '{"body": '.
+- streamed: replay = server. Server: `ThinQ_Connect({"body":)`. Replay: `ThinQ_Connect({"body":)`. Verdict: ✗ Your server streamed a wrong result, and the qwen3_coder parser causes it: call 0 (`ThinQ_Connect`) arguments are not valid JSON: '{"body": '.
 
 ### vllm#57699 on 0.34.0 (qwen3_coder)
 - non-streamed: replay = server. Server: `ThinQ_Connect({})`. Replay: `ThinQ_Connect({})`. Verdict: ✗ Without streaming, the qwen3_coder parser gets this output wrong: call 0 (`ThinQ_Connect`) is missing parameter(s) `body`. With streaming, at any delta size, the qwen3_coder parser gets it wrong too: call 0 (`ThinQ_Con
-- streamed: replay = server. Server: `ThinQ_Connect({"body": )`. Replay: `ThinQ_Connect({"body": )`. Verdict: ✗ Your server streamed a wrong result, and the qwen3_coder parser causes it: call 0 (`ThinQ_Connect`) arguments are not valid JSON: '{"body": '.
+- streamed: replay = server. Server: `ThinQ_Connect({"body":)`. Replay: `ThinQ_Connect({"body":)`. Verdict: ✗ Your server streamed a wrong result, and the qwen3_coder parser causes it: call 0 (`ThinQ_Connect`) arguments are not valid JSON: '{"body": '.
 
 ### vllm#39771 on 0.20.2 (qwen3_coder)
 - non-streamed: replay = server. Server: `text "<tool_call> <function=get_weather> <parameter=truncated_para..."`. Replay: `text "<tool_call> <function=get_weather> <parameter=truncated_para..."`. Verdict: ✗ The model called `get_weather`, but the qwen3_coder parser returns no tool call, only text. With streaming, at any delta size, the qwen3_coder parser gets it wrong too: call 0 (`get_weather`) arguments are {"truncated_
@@ -60,7 +59,7 @@ Every vLLM entry in `validation/real/corpus.py` (28 issues), on each version it 
 
 ### vllm#44326 on 0.20.2 (glm47)
 - non-streamed: replay = server. Server: `get_current_time({})`. Replay: `get_current_time({})`. Verdict: ! Your server returned this response correctly (no streaming). If you stream these requests, the same output breaks:
-- streamed: replay = server. Server: `nothing (no call, no text)`. Replay: `nothing (no call, no text)`. Verdict: ✗ Your server streamed a wrong result, and the glm47 parser causes it: the call to `get_current_time` is lost (1 written, 0 returned).
+- streamed: replay = server. Server: `nothing (no call, no text)`. Replay: `nothing (no call, no text)`. Verdict: ✗ Your server broke the request's tool-call contract: `finish_reason` is "tool_calls" but no tool call came back, so clients take the tool branch and find nothing to run.
 
 ### vllm#45167 on 0.34.0 (hermes)
 - non-streamed: replay = server. Server: `text "<tool_call> {"name": "edit_file", "arguments": {"content": "..."`. Replay: `text "<tool_call> {"name": "edit_file", "arguments": {"content": "..."`. Verdict: ✗ The model called `edit_file`, but the hermes parser returns no tool call, only text. With streaming, at any delta size, the hermes parser gets it wrong too: call 0 (`edit_file`) arguments are not valid JSON: '{"content
@@ -166,4 +165,12 @@ Every vLLM entry in `validation/real/corpus.py` (28 issues), on each version it 
 - non-streamed: replay = server. Server: `text "Let me compute that. <|action_start|><|interpreter|>print(1)..."`. Replay: `text "Let me compute that. <|action_start|><|interpreter|>print(1)..."`. Verdict: ! Your server returned this response correctly (no streaming). If you stream these requests, the same output breaks:
 - streamed: replay = server. Server: `text "Let me compute that."`. Replay: `text "Let me compute that."`. Verdict: ✗ Your server streamed a wrong result, and the internlm parser causes it: your text 'Let me compute that. <|action_start|><|interpreter|>print(1)<|action_end|>' is not returned as content (content: 'Let me compute that.'
 
-**Replay equals the real server in 82 of 82 runs.**
+### vllm#61206 on 0.30.0 (qwen3_coder + qwen3)
+- non-streamed: replay = server. Server: `thinking "Reason.", echo_payload({"text": "alpha <think>literal omega"})`. Replay: `thinking "Reason.", echo_payload({"text": "alpha <think>literal omega"})`. Verdict: ✗ Without streaming, the qwen3_coder parser gets this output wrong: call 0 (`echo_payload`) arguments are {"text": "alpha <think>literal omega"}, the model wrote {"text": "alpha <think>literal</think> omega"}. With strea
+- streamed: replay = server. Server: `thinking "Reason.", echo_payload({"text": "alpha <think>literal</think> omega"})`. Replay: `thinking "Reason.", echo_payload({"text": "alpha <think>literal</think> omega"})`. Verdict: ✗ Without streaming, the qwen3_coder parser gets this output wrong: call 0 (`echo_payload`) arguments are {"text": "alpha <think>literal omega"}, the model wrote {"text": "alpha <think>literal</think> omega"}. With strea
+
+### vllm#61206 on 0.34.0 (qwen3_coder + qwen3)
+- non-streamed: replay = server. Server: `thinking "Reason.", echo_payload({"text": "alpha <think>literal omega"})`. Replay: `thinking "Reason.", echo_payload({"text": "alpha <think>literal omega"})`. Verdict: ✗ Without streaming, the qwen3_coder parser gets this output wrong: call 0 (`echo_payload`) arguments are {"text": "alpha <think>literal omega"}, the model wrote {"text": "alpha <think>literal</think> omega"}. With strea
+- streamed: replay = server. Server: `thinking "Reason.", echo_payload({"text": "alpha <think>literal</think> omega"})`. Replay: `thinking "Reason.", echo_payload({"text": "alpha <think>literal</think> omega"})`. Verdict: ✗ Without streaming, the qwen3_coder parser gets this output wrong: call 0 (`echo_payload`) arguments are {"text": "alpha <think>literal omega"}, the model wrote {"text": "alpha <think>literal</think> omega"}. With strea
+
+**Replay equals the real server in 86 of 86 runs.**

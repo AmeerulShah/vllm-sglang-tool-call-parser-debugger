@@ -175,7 +175,7 @@ toolcall-check · vllm 0.30.0 · --tool-call-parser deepseek_v31 · server vllm 
   note: parser not given: checking --tool-call-parser deepseek_v31, the format this output is in. Pass --parser if your server uses another.
 
 ✗ Your server streamed a wrong result, and the deepseek_v31 parser causes it: the call to `get_weather` is lost (1 written, 0 returned).
-  All splits: With streaming, when several tokens share a delta, the deepseek_v31 parser gets it wrong: the call to `get_weather` is lost (1 written, 0 returned); call 0 (`get_weather`) is missing parameter(s) `city` (+1 more in the report).
+  All splits: With streaming, when several tokens share a delta, the deepseek_v31 parser gets it wrong: the call to `get_weather` is lost (1 written, 0 returned); call 0 (`get_weather`) comes back with empty arguments instead of `{}`, which clients can't parse as JSON (+1 more in the report).
 
   The model wrote:          get_weather({"city": "Paris"})
   Your server streamed:     nothing (no call, no text)  [wrong]
@@ -203,7 +203,7 @@ toolcall-check · vllm 0.30.0 · --tool-call-parser deepseek_v31 · server vllm 
   note: parser not given: checking --tool-call-parser deepseek_v31, the format this output is in. Pass --parser if your server uses another.
 
 ! Your server streamed this response correctly: its deltas did not trigger a parser bug. But the same output breaks under other delta splits:
-  With streaming, when several tokens share a delta, the deepseek_v31 parser gets it wrong: the call to `get_weather` is lost (1 written, 0 returned); call 0 (`get_weather`) is missing parameter(s) `city` (+1 more in the report).
+  With streaming, when several tokens share a delta, the deepseek_v31 parser gets it wrong: the call to `get_weather` is lost (1 written, 0 returned); call 0 (`get_weather`) comes back with empty arguments instead of `{}`, which clients can't parse as JSON (+1 more in the report).
 
   The model wrote:          get_weather({"city": "Paris"})
   Your server streamed:     get_weather({"city": "Paris"})  [matches]

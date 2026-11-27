@@ -98,7 +98,8 @@ toolcall-check · vllm 0.20.2 · --tool-call-parser hermes · server vllm 0.20.2
 
   note: parser not given: checking --tool-call-parser hermes, the format this output is in. Pass --parser if your server uses another.
 
-✗ Your server streamed a wrong result, and the hermes parser causes it: your text 'The literal <tool_call> tag opens a call. Done.' is not returned as content (content: 'The literal').
+✗ Your server broke the request's tool-call contract: `finish_reason` is "tool_calls" but no tool call came back, so clients take the tool branch and find nothing to run.
+  Parser: With streaming, at any delta size, the hermes parser gets it wrong: your text 'The literal <tool_call> tag opens a call. Done.' is not returned as content (content: 'The literal').
 
   The model wrote:          text "The literal <tool_call> tag opens a call. Done."
   Your server streamed:     text "The literal"  [wrong]
@@ -108,6 +109,7 @@ toolcall-check · vllm 0.20.2 · --tool-call-parser hermes · server vllm 0.20.2
   Replay, all 27 splits:    fails in 27/27
 
 What to do:
+  • Report it upstream with your request and this report; it holds the model's raw output.
   • Workaround now: `"stream": false` for tool-calling requests (non-streaming returns the right result).
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
@@ -163,7 +165,7 @@ toolcall-check · vllm 0.20.2 · --tool-call-parser internlm · server vllm 0.20
   note: parser not given: checking --tool-call-parser internlm, the format this output is in. Pass --parser if your server uses another.
 
 ✗ Your server streamed a wrong result, and the internlm parser causes it: the call to `get_weather` is lost (1 written, 0 returned).
-  All splits: With streaming, when several tokens share a delta, the internlm parser gets it wrong: the call to `get_weather` is lost (1 written, 0 returned); call 0 (`get_weather`) is missing parameter(s) `city` (+1 more in the report).
+  All splits: With streaming, when several tokens share a delta, the internlm parser gets it wrong: the call to `get_weather` is lost (1 written, 0 returned); call 0 (`get_weather`) comes back with empty arguments instead of `{}`, which clients can't parse as JSON (+1 more in the report).
 
   The model wrote:          get_weather({"city": "Tokyo"}), text "Sure, let me check."
   Your server streamed:     text "Sure, let me check."  [wrong]

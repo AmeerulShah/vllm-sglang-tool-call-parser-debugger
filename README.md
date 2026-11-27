@@ -59,7 +59,7 @@ Every run also writes a markdown report, ready to attach to an upstream issue, a
 docker exec -i <container> sh -c 'pip install -q toolcall-check && toolcall-check --server http://localhost:8000 --request -' < failing_request.json
 ```
 
-**2. Watch your agent:** `watch --server URL`. A proxy: point your agent at it instead of the server, and it checks every tool-calling response as it happens, without slowing the stream. Each wrong one gets a verdict and a report with its request and raw output, so you don't need to know which request failed. Your client gets the same responses. (On SGLang it checks non-streamed responses only, since SGLang sends no token ids while streaming.) Tested with the official `openai` client in front of vLLM's real server (`validation/live/WATCH.md`).
+**2. Watch your agent:** `watch --server URL`. A proxy: point your agent at it instead of the server, and it checks every tool-calling response as it happens, without slowing the stream. Each wrong one gets a verdict and a report with its request and raw output, so you don't need to know which request failed. Your client gets the same responses. (SGLang sends no token ids while streaming, so there streamed responses get the request checks only.) Tested with the official `openai` client in front of vLLM's real server (`validation/live/WATCH.md`).
 
 ```bash
 toolcall-check watch --server http://localhost:8000 --port 8001    # then use http://localhost:8001/v1
@@ -90,10 +90,10 @@ Black-box checkers such as toolcall-conformance query a live server. They get wh
 
 | Test | Result |
 |---|---|
-| `--server` against vLLM's real server (scripted model), on 0.20.2, 0.30.0 and 0.34.0 | 39 of 39 runs right, reasoning included. In every run, the replay equals what the server returned or streamed |
 | **30 fresh real reports it had never seen** (blind, random) | Of the 19 in scope: 8 solved and verified (3 before the fixes this test drove), 9 covered but not verifiable here, 2 not covered |
+| `--server` against vLLM's real server (scripted model), on 0.20.2, 0.30.0 and 0.34.0 | 39 of 39 runs right, reasoning included. In every run, the replay equals what the server returned or streamed |
 | Real model outputs from 44 GitHub issues, on the reporters' versions | Verdict names the reported problem in 43; the miss feeds single characters that no tokenizer produces |
-| The same real outputs through vLLM's real server (28 issues, 4 versions) | The replay equals what the server sent in 82 of 82 checks |
+| The same real outputs through vLLM's real server (29 issues, 4 versions) | The replay equals what the server sent in 86 of 86 checks |
 | 40 random real user reports (the set the first fixes were tuned on) | Cause and fix found for 9, verified on the users' own outputs (2 before `--output`); 7 covered but not verifiable; 10 outside what a parser check can see |
 | Reported bugs, replayed exactly | 15 of 15 fail on the affected versions and pass on the versions that fixed them |
 | The same bugs, found blind by the generic cases | 16 of 16, on the right versions |

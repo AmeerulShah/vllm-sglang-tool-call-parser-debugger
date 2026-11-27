@@ -21,6 +21,7 @@ Rows with `+` are a reasoning parser served with a tool parser (7 reasoning case
 | minimax_m2 | call dropped (stream); text lost (stream) | text differs (stream vs not) | text differs (stream vs not) | wrong args (stream); text differs (stream vs not) |
 | mistral | crash (stream); bad JSON | bad JSON (stream) | bad JSON (stream) | call dropped (stream); text differs (stream vs not) |
 | mistral_pre_v11 | crash (stream); call dropped (stream); bad JSON (stream); text differs (stream vs not) | call dropped (stream); bad JSON (stream); text differs (stream vs not) | text differs (stream vs not) | call dropped (stream); wrong args (stream) |
+| olmo3 | call dropped (stream); call dropped; bad JSON (stream); wrong args (stream) | pass | pass | n/a |
 | pythonic | call dropped (stream); call dropped; bad JSON (stream); wrong args (stream) | pass | pass | call dropped; call dropped (stream) |
 | qwen3_coder | call dropped (stream); bad JSON (stream); wrong args (stream); text differs (stream vs not) | text differs (stream vs not) | text differs (stream vs not) | text differs (stream vs not) |
 | deepseek_v3+deepseek_v31 | n/a | call dropped (stream); bad JSON (stream); wrong args (stream); text lost (stream) | call dropped (stream); bad JSON (stream); wrong args (stream); text lost (stream) | call dropped (stream); wrong args (stream); text lost (stream) |

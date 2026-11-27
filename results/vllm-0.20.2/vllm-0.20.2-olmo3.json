@@ -1,0 +1,250 @@
+{
+ "engine": "vllm",
+ "version": "0.20.2",
+ "parser": "olmo3",
+ "runs": 224,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `…</function_calls>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…</function_calls>",
+   "cases": [
+    "two-calls"
+   ],
+   "example": {
+    "parser": "olmo3",
+    "case": "two-calls",
+    "note": "both calls must come back, in order",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<function_calls>\nget_weather(city='Paris', unit='celsius')\nget_time(timezone='Europe/Paris')\n</function_calls>",
+    "errors": [
+     "expected 2 tool call(s), got 1",
+     "call 0: arguments are not valid JSON: '{\"city\": \"Paris\", \"unit\": \"celsius\"}{}'"
+    ],
+    "deltas": [
+     "<function_calls>",
+     "\n",
+     "get",
+     "_",
+     "weather",
+     "(",
+     "city",
+     "=",
+     "'",
+     "Paris",
+     "'",
+     ",",
+     " unit",
+     "=",
+     "'",
+     "celsius",
+     "'",
+     ")",
+     "\n",
+     "get",
+     "_",
+     "time",
+     "(timezone='Europe/Paris')\n</function_calls>"
+    ],
+    "shared": [
+     "(timezone='Europe/Paris')\n</function_calls>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Tool call dropped or extra without streaming.",
+   "advice": "Workaround: stream these requests (`\"stream\": true`) if streaming passes for this case in the table; otherwise there is no server-side workaround, so report it upstream.",
+   "kind": "tool call dropped or extra",
+   "mode": "non-streaming",
+   "trigger": "",
+   "cases": [
+    "negative-and-float"
+   ],
+   "example": {
+    "parser": "olmo3",
+    "case": "negative-and-float",
+    "note": "negative numbers, floats, zero",
+    "kind": "tool call dropped or extra",
+    "mode": "non-streaming",
+    "splits_failed": [],
+    "splits_total": 1,
+    "model_output": "<function_calls>\nmove(dx=-3, dy=2.5, scale=-0.75, steps=0)\n</function_calls>",
+    "errors": [
+     "expected 1 tool call(s), got 0",
+     "content '<function_calls>\\nmove(dx=-3, dy=2.5, scale=-0.75, steps=0)\\n</function_calls>', expected ''"
+    ],
+    "deltas": [],
+    "shared": [],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Tool call dropped or extra whenever it streams, even one token at a time.",
+   "advice": "Workaround: `\"stream\": false` for tool-calling requests.",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "any split",
+   "cases": [
+    "negative-and-float"
+   ],
+   "example": {
+    "parser": "olmo3",
+    "case": "negative-and-float",
+    "note": "negative numbers, floats, zero",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "one_token",
+     "all_at_once",
+     "every_2",
+     "every_3",
+     "every_5",
+     "marker_with_neighbors",
+     "markers_together",
+     "random_0",
+     "random_1",
+     "random_2",
+     "random_3",
+     "random_4",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_9",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_15",
+     "random_16",
+     "random_17",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "<function_calls>\nmove(dx=-3, dy=2.5, scale=-0.75, steps=0)\n</function_calls>",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [],
+    "shared": [],
+    "one_token_ok": false
+   }
+  },
+  {
+   "summary": "Arguments not valid json when the server sends `…</function_calls>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "arguments not valid JSON",
+   "mode": "streaming",
+   "trigger": "…</function_calls>",
+   "cases": [
+    "single",
+    "two-calls",
+    "nested-args",
+    "unicode-quotes",
+    "bool-null"
+   ],
+   "example": {
+    "parser": "olmo3",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "arguments not valid JSON",
+    "mode": "streaming",
+    "splits_failed": [
+     "every_5",
+     "random_0",
+     "random_1",
+     "random_4",
+     "random_6",
+     "random_7",
+     "random_11"
+    ],
+    "splits_total": 27,
+    "model_output": "<function_calls>\nget_weather(city='Paris', unit='celsius')\n</function_calls>",
+    "errors": [
+     "call 0: arguments are not valid JSON: '{\"city\": \"Paris\", \"unit\": \"celsius{}'"
+    ],
+    "deltas": [
+     "<function_calls>",
+     "\n",
+     "get",
+     "_",
+     "weather",
+     "(",
+     "city",
+     "=",
+     "'",
+     "Paris",
+     "'",
+     ",",
+     " unit",
+     "=",
+     "'",
+     "celsius",
+     "'",
+     ")\n</function_calls>"
+    ],
+    "shared": [
+     ")\n</function_calls>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `…</function_calls>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "…</function_calls>",
+   "cases": [
+    "single",
+    "nested-args",
+    "unicode-quotes",
+    "bool-null"
+   ],
+   "example": {
+    "parser": "olmo3",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once",
+     "random_2",
+     "random_3",
+     "random_5"
+    ],
+    "splits_total": 27,
+    "model_output": "<function_calls>\nget_weather(city='Paris', unit='celsius')\n</function_calls>",
+    "errors": [
+     "call 0: arguments {} != expected {\"city\": \"Paris\", \"unit\": \"celsius\"}"
+    ],
+    "deltas": [
+     "<function_calls>",
+     "\n",
+     "get",
+     "_",
+     "weather",
+     "(",
+     "city",
+     "=",
+     "'Paris', unit='celsius')\n</function_calls>"
+    ],
+    "shared": [
+     "'Paris', unit='celsius')\n</function_calls>"
+    ],
+    "one_token_ok": true
+   }
+  }
+ ]
+}
