@@ -27,7 +27,7 @@ Three tests, all reproducible with the commands at the end. The raw output is in
 | [sglang#42373](https://github.com/sgl-project/sglang/issues/42373) | DeepSeek V3.1: whole call in one delta, arguments lost | reproduces | open |
 | [sglang#42327](https://github.com/sgl-project/sglang/issues/42327) | DeepSeek V3: closing fence and end tokens in one delta, arguments `{}` | reproduces | open |
 
-15 of 15 reproduce where they should, and the vLLM fixes show up in the right release. Where the report prints its output, toolcall-check's output is identical: `{"n": "5", "x": "22.8", "b": "true", "arr": ["1", "2.5"]}` for #47906, and `{"exact": true, "limit": "null", "tolerance": "1e-05", …}` for #41316. So the drivers call the parsers the way the servers do.
+15 of 15 fail where they should (14 with the reported symptom; #48318 crashes first on 0.20.2), and the vLLM fixes show up in the right release. Where the report prints its output, toolcall-check's output is identical: `{"n": "5", "x": "22.8", "b": "true", "arr": ["1", "2.5"]}` for #47906, and `{"exact": true, "limit": "null", "tolerance": "1e-05", …}` for #41316. So the drivers call the parsers the way the servers do.
 
 ## 2. Blind detection: toolcall-check's own cases find the same bugs without being told
 

@@ -26,7 +26,7 @@ Black-box checkers such as toolcall-conformance query a running server with a li
 
 | | Result |
 |---|---|
-| Bugs users reported, replayed exactly | 15 of 15 reproduce on the affected versions; the fixed ones pass on the versions that fixed them |
+| Bugs users reported, replayed exactly | 15 of 15 fail on the affected versions, 14 with the exact reported symptom; the fixed ones pass on the versions that fixed them |
 | The same bugs, found blind by toolcall-check's own test cases | 16 of 16, on the right versions |
 | Issue-tracker state that is wrong | 4 closed SGLang issues still reproduce on 0.5.23 (3 were closed by a stale bot). 3 open vLLM issues are already fixed in 0.34.0 |
 | Not yet reported (vLLM 0.34.0) | DeepSeek V3/V3.1 cut the text next to a tool call (the same bug is open in SGLang as #42136). Mistral v11+ still puts trailing text into the arguments when streaming, after #48975 fixed only the non-streaming case |
