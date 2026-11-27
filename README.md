@@ -7,22 +7,29 @@ pip install toolcall-check     # where vLLM or SGLang is installed
 toolcall-check --server http://localhost:8000 --request failing_request.json
 ```
 
-It sends the failing request to your server once, gets the model's raw output, and checks it. Here it is on a real report ([vllm#48347](https://github.com/vllm-project/vllm/issues/48347)), from `examples/`:
+It sends the failing request to your server once, as your client does, gets the model's raw output, and checks it. Here it is on vLLM 0.34.0's own server, replaying the model output from a real report ([vllm#48347](https://github.com/vllm-project/vllm/issues/48347); see `validation/live/`):
 
 ```text
-$ toolcall-check --output examples/lost-while-streaming.txt --parser internlm --tools examples/lost-while-streaming.tools.json
-toolcall-check · vllm 0.34.0 · --tool-call-parser internlm
+$ toolcall-check --server http://localhost:8000 --request request.json
+toolcall-check · vllm 0.34.0 · --tool-call-parser internlm · server vllm 0.34.0
 
-✗ With streaming when several tokens share a delta, it gets it wrong: 1 tool call(s) in your output, 0 returned (missing: `get_weather`).
+  note: parser not given: checking --tool-call-parser internlm, the format this output is in. Pass --parser if your server uses another.
+
+✗ Your server streamed a wrong result, and the internlm parser causes it: 1 tool call(s) in your output, 0 returned (missing: `get_weather`).
 
   The model wrote:          get_weather({"city": "Tokyo"}), text "Sure, let me check."
+  Your server streamed:     text "Sure, let me check."  [wrong]
+  Replay, your 3 deltas:    text "Sure, let me check."  [wrong] (3 of them carried several tokens)
+  → The replay of your server's own deltas gives the same wrong result: the parser causes it, not the model or the client.
   Replay, no streaming:     get_weather({"city": "Tokyo"}), text "Sure, let me check."
-  Replay, streaming:        fails in 1/27 delta splits · trigger: `.<|action_start|><|plugin|>{"name": "get_weather", "parameters": {"city": "Tokyo"}}<|action_end|>`
+  Replay, all 27 splits:    fails in 1/27 · trigger: `.<|action_start|><|plugin|>{"name": "get_weather", "parameters": {"city": "Tokyo"}}<|action_end|>`
 
 What to do:
   • Workaround now: `"stream": false` for tool-calling requests (non-streaming returns the right result).
   • Or keep streaming with one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
+
+Full report (ready to attach to an issue): toolcall-check-report/vllm-0.34.0-internlm-output.md
 ```
 
 ## What it tells you
@@ -48,7 +55,7 @@ Every run also writes a markdown report, ready to attach to an upstream issue.
 docker exec -i <container> sh -c 'pip install -q toolcall-check && toolcall-check --server http://localhost:8000 --request -' < failing_request.json
 ```
 
-**2. Offline, from the raw output.** `--output raw.txt` takes the model's text with special tokens kept. `--response resp.json --tokenizer <model>` takes a saved response to a request sent with `"return_token_ids": true`. The parser is detected from the output if you leave out `--parser`.
+**2. Offline, from the raw output.** `--output raw.txt` takes the model's text with special tokens kept. `--response resp.json --tokenizer <model>` takes a saved response to a request sent with `"return_token_ids": true`. The parser is detected from the output if you leave out `--parser`. To try it, `examples/` has three outputs from real issues: `toolcall-check --output examples/wrong-parser.txt --parser llama3_json`.
 
 **3. Before an engine upgrade** (`--parser NAME` or `--all`). This runs 12 test cases written in each model's real format through that version's parsers, once without streaming and under 27 ways of splitting the stream. Every failure is shrunk to the tokens that trigger it. Exit code 0 means everything passed, so it works as a CI gate.
 
@@ -68,6 +75,7 @@ Black-box checkers such as toolcall-conformance query a live server. They get wh
 
 | Test | Result |
 |---|---|
+| `--server` against vLLM 0.34.0's real server (scripted model) | 10 of 10 scenarios right. In every wrong case, the replay of the server's own deltas equals what the server streamed |
 | Real model outputs from 43 GitHub issues, on the reporters' versions | Verdict names the reported problem in 42; the miss feeds single characters that no tokenizer produces |
 | 40 random real user reports | Cause and fix found for 8, verified on the users' own outputs (2 before `--output`); 7 covered but not verifiable; 10 outside what a parser check can see |
 | Reported bugs, replayed exactly | 15 of 15 fail on the affected versions and pass on the versions that fixed them |

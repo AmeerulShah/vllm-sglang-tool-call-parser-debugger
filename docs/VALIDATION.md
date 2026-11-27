@@ -1,6 +1,6 @@
 # Validation: does toolcall-check catch the bugs users actually hit?
 
-Four tests, all reproducible with the commands at the end. The raw output is in `results/` and `validation/`.
+Six tests, all reproducible with the commands at the end. The raw output is in `results/` and `validation/`.
 
 ## 0. Real users: does it take someone from symptom to fix?
 
@@ -26,7 +26,21 @@ I took 40 random tool-call issues from vLLM and SGLang, read each one, and label
 
 Per-issue table and examples: [validation/user_sample_scoring.md](../validation/user_sample_scoring.md). The users' outputs are in `validation/user_outputs/`.
 
-## 1. Exact replays: the reporters' own inputs give the reporters' own symptoms
+## 1. Real model outputs: 43 issues that post the model's exact output
+
+`validation/real/corpus.py` holds 43 tool-call issues from vLLM and SGLang that post the model's exact raw output, with the reporter's parser, tools and reasoning settings. `toolcall-check --output` ran on each, on the reporter's engine version or the nearest one available, and on a version with the fix where there is one (58 runs on vLLM 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23). I read each issue and graded whether the verdict names the reported problem.
+
+**42 of 43 pass.** The verdicts include the wrong parser (vllm#17161, sglang#26790), a stripped start marker (vllm#16190), a dropped parameter (vllm#57699), quoted markup turned into a call (vllm#57541), a stray special token inside a call (vllm#69190), duplicate JSON keys (sglang#52878) and calls lost only when several tokens share a delta (vllm#48347, sglang#37634). The miss, sglang#35564, feeds single characters, splitting inside words, which no tokenizer does; toolcall-check only cuts where a tokenizer can. Per-issue verdicts: [validation/real/SCORE.md](../validation/real/SCORE.md).
+
+## 2. `--server` against vLLM's real server
+
+`validation/live/realserver.py` starts vLLM 0.34.0's own OpenAI server (chat route, chat template, parser, stream processor, `/detokenize`, `/version`) with the model replaced by a scripted engine that emits chosen tokens in chosen groups per step. `toolcall-check --server` then runs against it as a user would.
+
+**10 of 10 scenarios give the expected verdict:** correct calls (streamed one and four tokens per step), text lost after a call, invalid streamed arguments (vllm#65242, vllm#65774), streamed text cut at a stray marker (vllm#63309), and calls or text lost only in multi-token steps (vllm#48347, vllm#48020, and the new DeepSeek text bug). In every wrong case, toolcall-check's replay of the server's own deltas gave exactly what the server streamed. When the same DeepSeek output streamed one token per step, the server got it right, and the tool said so and flagged the multi-token risk. Transcripts: [validation/live/LIVE.md](../validation/live/LIVE.md).
+
+The SGLang path (`response_token_ids`, `/model_info` for the parser, `/detokenize` with `skip_special_tokens: false`) is tested against a stand-in server that follows SGLang 0.5.23's source (`tests/test_server.py`).
+
+## 3. Exact replays: the reporters' own inputs give the reporters' own symptoms
 
 `validation/reported.py` feeds each issue's model output and stream deltas, copied from its reproduction, through toolcall-check's drivers. A bug should reproduce on the versions it affected and pass on the versions that fixed it.
 
@@ -53,7 +67,7 @@ Per-issue table and examples: [validation/user_sample_scoring.md](../validation/
 
 15 of 15 fail where they should (14 with the reported symptom; #48318 crashes first on 0.20.2), and the vLLM fixes show up in the right release. Where the report prints its output, toolcall-check's output is identical: `{"n": "5", "x": "22.8", "b": "true", "arr": ["1", "2.5"]}` for #47906, and `{"exact": true, "limit": "null", "tolerance": "1e-05", …}` for #41316. So the drivers call the parsers the way the servers do.
 
-## 2. Blind detection: toolcall-check's own cases find the same bugs without being told
+## 4. Blind detection: toolcall-check's own cases find the same bugs without being told
 
 `toolcall-check --all` uses 12 generic cases (one call, text before and after, two and three calls, nested arguments, negatives and floats, unicode, empty arguments, false/null/[], braces in prose, no call). It never sees the issues. On each version it flagged every bug above that the version had, and passed the ones that version had fixed:
 
@@ -78,7 +92,7 @@ Per-issue table and examples: [validation/user_sample_scoring.md](../validation/
 
 16 of 16.
 
-## 3. New findings and tracker corrections (for maintainers)
+## 5. New findings and tracker corrections (for maintainers)
 
 Not yet reported, on current releases:
 
@@ -111,8 +125,10 @@ Tracker state that no longer matches the code:
 ## Reproduce
 
 ```bash
-# sources only, no GPU: pip download vllm==X --no-deps, unpack the .py files
+# no GPU needed; vLLM's Python dependencies must be installed (or point PYTHONPATH at unpacked sources)
 PYTHONPATH=<vllm-src>:. python -m toolcall_check.cli --engine vllm --all --out results/vllm-X
+python validation/real/run.py && python validation/real/score.py        # real outputs (section 1)
+VLLM_SRC=<vllm-src> python validation/live/scenarios.py                  # real server (section 2)
 PYTHONPATH=<vllm-src>:. python validation/reported.py
 TOOLCHECK_ENGINE=sglang PYTHONPATH=<sglang-src>:. python validation/reported.py
 python validation/matrix.py

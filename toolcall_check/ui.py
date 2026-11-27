@@ -103,7 +103,9 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
     if confirmed:
         L.append(RED("✗ ") + BOLD(f"Your server streamed a wrong result, and the {r['parser']} parser causes it: "
                                   + "; ".join(exact["diff"][:2]) + "."))
-        L.append("  " + DIM("All splits: " + r["verdict"]))
+        others = {e for x in r.get("streaming", []) for e in x["errors"]} - set(exact["diff"])
+        if others or r.get("non_streaming_vs_output"):
+            L.append("  " + DIM("All splits: " + r["verdict"]))
     elif latent:
         L.append(YELLOW("! ") + BOLD("Your server streamed this response correctly: its deltas did not trigger a "
                                      "parser bug. But the same output breaks under other delta splits:"))
@@ -114,8 +116,9 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
     exp = r.get("expected")
     ns = r.get("non_streaming") or {}
 
-    def row(label, res, mark=""):
-        L.append(f"  {label:<26}{calls_line(res.get('calls'), res.get('content'))}" + (f"  [{mark}]" if mark else ""))
+    def row(label, res, mark="", note=""):
+        L.append(f"  {label:<26}{calls_line(res.get('calls'), res.get('content'))}" + (f"  [{mark}]" if mark else "")
+                 + (f" {DIM(note)}" if note else ""))
 
     if exp:
         row("The model wrote:", exp)
@@ -131,8 +134,8 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
         row("Your server streamed:", stream_got, _mark(stream_diff, short=bool(confirmed)))
     if exact is not None:
         n, m = len(exact["deltas"]), exact.get("multi_token_deltas", 0)
-        row(f"Replay, your {n} deltas:", exact["got"], _mark(exact["diff"], short=bool(confirmed))
-            + (f" ({m} carried several tokens)" if m else ""))
+        row(f"Replay, your {n} deltas:", exact["got"], _mark(exact["diff"], short=bool(confirmed)),
+            f"({m} of them carried several tokens)" if m else "")
         if stream_diff and not compare_results(exact["got"], stream_got):
             L.append("  → The replay of your server's own deltas gives the same wrong result: the parser causes it, "
                      "not the model or the client.")
