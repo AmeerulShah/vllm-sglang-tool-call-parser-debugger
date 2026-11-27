@@ -96,6 +96,10 @@ def analyze(engine, engine_name, version, text, *, out, parser=None, tools=None,
                f"{engine.parser_name(fmt)} parser: it constrains the output and reads the calls itself. The server "
                f"honoured the tool_choice, and the parser check does not apply.")
         return (1, None, contract_text, None) if broken else (2, None, msg, None)
+    import sys
+    if sys.stderr.isatty():
+        print(f"Checking the {engine.parser_name(fmt)} parser on {engine_name} {version}: no streaming, then 27 "
+              f"stream splits ...", file=sys.stderr, flush=True)
     r = diagnose(engine, fmt, text, tools)
     r["contract"] = broken
     r["reasoning_parser"] = reasoning_parser

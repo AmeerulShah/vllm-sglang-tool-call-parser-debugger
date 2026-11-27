@@ -27,3 +27,6 @@ toolcall-check = "toolcall_check.cli:main"
 
 [tool.setuptools]
 packages = ["toolcall_check"]
+
+[tool.setuptools.package-data]
+toolcall_check = ["examples/*"]

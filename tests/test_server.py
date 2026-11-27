@@ -84,7 +84,7 @@ def test_contract_required_not_enforced(cli, tmp_path):
     # vllm#53255: tool_choice "required", the model answers in text, finish_reason still says tool_calls.
     msg = {"role": "assistant", "content": "Hello! How can I help?"}
     srv, url, _ = serve("vllm", "Hello! How can I help?", msg, version="0.34.0")
-    srv.RequestHandlerClass.finish = "tool_calls"
+    srv.RequestHandlerClass.finish_reason_value = "tool_calls"
     req = tmp_path / "req.json"
     req.write_text(json.dumps(dict(REQUEST, tool_choice="required")))
     try:

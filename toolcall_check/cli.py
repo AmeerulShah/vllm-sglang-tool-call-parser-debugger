@@ -22,6 +22,41 @@ from .formats import REASONING
 from .runner import check_parser, check_reasoning
 
 
+GUIDE = """toolcall-check: why do my agent's tool calls come back wrong? (vLLM, SGLang)
+
+Start here:
+  toolcall-check demo                                     see it diagnose a real bug report
+  toolcall-check --server URL --request request.json      check one failing request on your server
+  toolcall-check watch --server URL                       proxy that checks every tool call your agent makes
+  toolcall-check --output raw.txt [--parser NAME]         check a raw model output, offline
+  toolcall-check --parser NAME                            is this engine version safe for my parser?
+
+request.json is the chat request body your agent sends: model, messages, tools, stream.
+More: toolcall-check --help"""
+
+
+def _load(path, what, as_json=True):
+    """Read a user-supplied file, with a plain message instead of a traceback when it's wrong."""
+    try:
+        f = sys.stdin if path == "-" else open(path, encoding="utf-8")
+        return json.load(f) if as_json else f.read()
+    except FileNotFoundError:
+        sys.exit(f"{what} not found: {path}")
+    except json.JSONDecodeError as e:
+        sys.exit(f"{what} is not valid JSON ({path}, line {e.lineno} column {e.colno}): {e.msg}")
+
+
+def _demo(a):
+    """Run the diagnosis on a real bug report's model output (vllm#48347), shipped with the package."""
+    import os.path
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
+    print("Demo: the model output from vllm#48347 (InternLM2). The call is lost when the text before it and the "
+          "whole call arrive in one stream delta, as with MTP or speculative decoding.\n", file=sys.stderr)
+    return _main(["--engine", a.engine or "vllm", "--output", os.path.join(here, "lost-while-streaming.txt"),
+                  "--parser", "internlm", "--tools", os.path.join(here, "lost-while-streaming.tools.json"),
+                  "--out", a.out])
+
+
 def _engine(name, server=None):
     try:
         if name == "vllm":
@@ -54,7 +89,7 @@ def _main(argv=None):
     ap = argparse.ArgumentParser(prog="toolcall-check", description=__doc__.splitlines()[0],
                                  epilog="\n".join(__doc__.splitlines()[2:]),
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", nargs="?", choices=["diagnose", "check", "list", "watch"],
+    ap.add_argument("command", nargs="?", choices=["diagnose", "check", "list", "watch", "demo"],
                     help="watch: a proxy that checks every tool call your agent makes (needs --server); "
                          "the others are optional, the flags decide what runs")
     ap.add_argument("--port", type=int, default=8001, help="with watch: the port your agent connects to")
@@ -83,6 +118,12 @@ def _main(argv=None):
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args(argv)
     a.list = a.list or a.command == "list"
+    if not (a.list or a.command in ("watch", "demo") or a.server or a.output or a.response or a.parser
+            or a.reasoning or a.all):
+        print(GUIDE)  # before importing the engine, which takes seconds
+        return 2
+    if a.command == "demo":
+        return _demo(a)
 
     server = None
     if a.server:
@@ -137,6 +178,8 @@ def _main(argv=None):
            [(c, lambda c=c: check_reasoning(engine, c), list(FORMATS[REASONING[c][1]][1]) + THINK,
              len(REASONING_CASES)) for c in todo_pairs]
     for p, job, markers, n_cases in jobs:
+        if sys.stderr.isatty():
+            print(f"Checking {p} on {a.engine} {version}: {n_cases} cases x 28 ways ...", file=sys.stderr, flush=True)
         fails, runs = job()
         bugs = group(fails, markers)
         base = os.path.join(a.out, f"{a.engine}-{version}-{p}")
@@ -167,7 +210,8 @@ def _diagnose(a, ap, engine, version, server):
     stream_got, chunks, multi, request = None, None, 0, {}
     if a.server:
         from . import capture as C
-        request = json.load(sys.stdin if a.request == "-" else open(a.request))
+        request = _load(a.request, "Request file")
+        request = {**request, **(request.pop("extra_body", None) or {})}  # OpenAI SDK's extra_body goes in the body
         tools = request.get("tools")
         model = server.get("model")
         if request.get("stream") and a.engine == "vllm":
@@ -193,14 +237,14 @@ def _diagnose(a, ap, engine, version, server):
                          f"of {a.engine} {version}. Install {a.engine}=={server['version']} here for an exact replay.")
     elif a.response:
         from .capture import raw_output_from_response, server_result
-        resp = json.load(open(a.response))
+        resp = _load(a.response, "Response file")
         server_got = server_result(resp) if resp.get("choices") else None
         text = raw_output_from_response(resp, a.tokenizer)
         a.output = os.path.join(a.out, "raw-output.txt")
         open(a.output, "w", encoding="utf-8").write(text)
-    text = (sys.stdin.read() if a.output == "-" else open(a.output, encoding="utf-8").read()).rstrip("\n")
+    text = _load(a.output, "Output file", as_json=False).rstrip("\n")
     if a.tools:
-        tools = json.load(open(a.tools))
+        tools = _load(a.tools, "Tools file")
         tools = tools.get("tools", tools) if isinstance(tools, dict) else tools
     from .analyze import analyze
     code, r, term, _ = analyze(engine, a.engine, version, text, out=a.out, parser=a.parser, tools=tools,

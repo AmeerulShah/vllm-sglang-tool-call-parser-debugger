@@ -4,6 +4,7 @@
 
 ```bash
 pip install toolcall-check     # where vLLM or SGLang is installed
+toolcall-check demo            # see it diagnose a real bug report first
 toolcall-check --server http://localhost:8000 --request failing_request.json
 ```
 
@@ -50,7 +51,7 @@ Every run also writes a markdown report, ready to attach to an upstream issue, a
 
 ## Four ways to run it
 
-**1. Against your running server:** `--server URL --request FILE`, where FILE is the JSON body your agent sent. It reads the engine, the version and, on SGLang, the parser from the server, and shows what your server returned next to what the model wrote. If the request streams on vLLM, it also replays your server's own deltas. It replays with the engine installed where it runs, so run it next to the server's version (it warns on a mismatch). The simplest place is the server's container:
+**1. Against your running server:** `--server URL --request FILE`, where FILE is the chat request body your agent sent (`model`, `messages`, `tools`, `stream`; an OpenAI SDK `extra_body` is merged in). It reads the engine, the version and, on SGLang, the parser from the server, and shows what your server returned next to what the model wrote. If the request streams on vLLM, it also replays your server's own deltas. It replays with the engine installed where it runs, so run it next to the server's version (it warns on a mismatch). The simplest place is the server's container:
 
 ```bash
 docker exec -i <container> sh -c 'pip install -q toolcall-check && toolcall-check --server http://localhost:8000 --request -' < failing_request.json
@@ -62,7 +63,7 @@ docker exec -i <container> sh -c 'pip install -q toolcall-check && toolcall-chec
 toolcall-check watch --server http://localhost:8000 --port 8001    # then use http://localhost:8001/v1
 ```
 
-**3. Offline, from the raw output:** `--output raw.txt` takes the model's text with special tokens kept. `--response resp.json --tokenizer <model>` takes a saved response to a request sent with `"return_token_ids": true`. The parser is detected from the output if you leave out `--parser`. To try it, `examples/` has three outputs from real issues: `toolcall-check --output examples/wrong-parser.txt --parser llama3_json`.
+**3. Offline, from the raw output:** `--output raw.txt` takes the model's text with special tokens kept. `--response resp.json --tokenizer <model>` takes a saved response to a request sent with `"return_token_ids": true`. The parser is detected from the output if you leave out `--parser`. To see it work first, `toolcall-check demo` runs it on a real bug report's output that ships with the package.
 
 **4. Before an engine upgrade:** `--parser NAME` or `--all`. This runs 12 test cases written in each model's real format through that version's parsers, once without streaming and under 27 ways of splitting the stream. Every failure is shrunk to the tokens that trigger it. Exit code 0 means everything passed, so it works as a CI gate:
 
