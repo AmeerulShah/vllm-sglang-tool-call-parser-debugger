@@ -104,6 +104,10 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
               and not r.get("non_streaming_vs_output") and r.get("streaming"))
     confirmed = (stream_got is not None and stream_diff and exact is not None and exact["diff"]
                  and not compare_results(exact["got"], stream_got))
+    # A wrong parser or a stripped marker explains everything else: keep that as the headline.
+    root_cause = bool((r.get("expected") or {}).get("format")) or "start marker" in r["verdict"]
+    if root_cause:
+        confirmed = False
     if confirmed:
         who = (f"the {r['reasoning_parser']} reasoning parser" if r.get("reasoning_parser") and
                all(d.startswith("reasoning_content") for d in exact["diff"]) else f"the {r['parser']} parser")
@@ -140,7 +144,9 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
         row("Your server returned:", server_got, _mark(server_diff))
         row("Replay, no streaming:", ns)
         if server_diff and not compare_results(ns, server_got):
-            L.append("  → The replay gives the same wrong result: the parser causes it, not the model or the client.")
+            L.append("  → The replay gives the same result, so the verdict above explains what your client got."
+                     if root_cause else
+                     "  → The replay gives the same wrong result: the parser causes it, not the model or the client.")
         elif server_diff:
             L.append("  → The replay differs from what your server returned: check that this engine version matches "
                      "the server's.")
@@ -151,7 +157,9 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
         row(f"Replay, your {n} deltas:", exact["got"], _mark(exact["diff"], short=bool(confirmed)),
             f"({m} of them carried several tokens)" if m else "")
         if stream_diff and not compare_results(exact["got"], stream_got):
-            L.append("  → The replay of your server's own deltas gives the same wrong result: the parser causes it, "
+            L.append("  → The replay of your server's own deltas gives the same result, so the verdict above "
+                     "explains what your client got." if root_cause else
+                     "  → The replay of your server's own deltas gives the same wrong result: the parser causes it, "
                      "not the model or the client.")
         elif stream_diff and not exact["diff"]:
             L.append("  → The replay of your server's deltas is correct, so the parser code checked here does not "

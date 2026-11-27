@@ -132,7 +132,7 @@ def capture_stream(base, request, api_key=None, model=None, token_ids=True):
                 while len(calls) <= i:
                     calls.append({"name": None, "arguments": ""})
                 f = tc.get("function") or {}
-                calls[i]["name"] = calls[i]["name"] or f.get("name")
+                calls[i]["name"] = (calls[i]["name"] or "") + f["name"] if f.get("name") else calls[i]["name"]  # clients concatenate, as the openai SDK does
                 calls[i]["arguments"] += f.get("arguments") or ""
     return {"content": content or None, "reasoning": reasoning or None, "calls": calls}, chunk_ids
 

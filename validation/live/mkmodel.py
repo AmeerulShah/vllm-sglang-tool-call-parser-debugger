@@ -1,5 +1,6 @@
 """A tiny local model directory (Qwen2 config, byte-level BPE tokenizer with real tool-call markers as added tokens).
-vLLM's server needs one to start; no weights are loaded.  python mkmodel.py DIR"""
+vLLM's server needs one to start; no weights are loaded.
+    python mkmodel.py DIR [EXTRA.json]     EXTRA: {"markers": [...], "special": [...]} added to the defaults"""
 import json, os, sys
 from tokenizers import Tokenizer, models, pre_tokenizers, decoders, trainers
 d = sys.argv[1]; os.makedirs(d, exist_ok=True)
@@ -8,6 +9,10 @@ markers = ["<tool_call>", "</tool_call>", "<think>", "</think>",
            "<|action_start|>", "<|action_end|>", "<|plugin|>",                                   # InternLM2
            "<｜tool▁calls▁begin｜>", "<｜tool▁calls▁end｜>", "<｜tool▁call▁begin｜>", "<｜tool▁call▁end｜>",
            "<｜tool▁sep｜>"]                                                                    # DeepSeek V3.1
+extra = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else {}
+specials += [t for t in extra.get("special", []) if t not in specials]
+markers = [m for m in markers if m not in specials]
+markers += [m for m in extra.get("markers", []) if m not in markers and m not in specials]
 tok = Tokenizer(models.BPE())
 tok.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
 tok.decoder = decoders.ByteLevel()
@@ -17,6 +22,7 @@ tok.train_from_iterator(corpus, trainers.BpeTrainer(vocab_size=600, special_toke
                                                     initial_alphabet=pre_tokenizers.ByteLevel.alphabet()))
 from tokenizers import AddedToken
 tok.add_special_tokens([AddedToken(m, special=False, normalized=False) for m in markers])
+tok.add_special_tokens([AddedToken(m, special=True, normalized=False) for m in specials[3:]])
 tok.save(os.path.join(d, "tokenizer.json"))
 added = {str(tok.token_to_id(t)): {"content": t, "special": t in specials, "lstrip": False, "rstrip": False,
          "normalized": False, "single_word": False} for t in specials + markers}

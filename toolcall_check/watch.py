@@ -42,7 +42,7 @@ class Accumulator:
                 while len(self.calls) <= i:
                     self.calls.append({"name": None, "arguments": ""})
                 f = tc.get("function") or {}
-                self.calls[i]["name"] = self.calls[i]["name"] or f.get("name")
+                self.calls[i]["name"] = (self.calls[i]["name"] or "") + f["name"] if f.get("name") else self.calls[i]["name"]
                 self.calls[i]["arguments"] += f.get("arguments") or ""
         return ev
 

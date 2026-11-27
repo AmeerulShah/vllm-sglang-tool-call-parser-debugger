@@ -82,6 +82,8 @@ class ScriptedEngine:
         for k, (a, b) in enumerate(bounds):
             done = k == len(bounds) - 1
             text = tok.decode(IDS[:b], skip_special_tokens=skip)
+            if text.endswith("\ufffd") and not done:  # incomplete UTF-8: hold the text back, as vLLM's detokenizer does
+                text = prev_text
             if delta:
                 out = CompletionOutput(0, text[len(prev_text):], IDS[a:b], None, None,
                                        finish_reason="stop" if done else None)
