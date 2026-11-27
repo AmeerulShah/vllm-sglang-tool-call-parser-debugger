@@ -565,13 +565,8 @@ def _legacy_diagnose(engine, fmt, text, tools, found, r):
     else:
         r["verdict"] = (f"The {name} parser handles this output correctly, with and without streaming, under all "
                         f"{len(STRATEGIES)} delta splits.")
-        if not exp["calls"] and not exp.get("quoted"):
-            r["verdict"] += " The model wrote no tool call here, only text."
-            r["advice"].append("If you expected a tool call, the cause is the prompt, the chat template or the "
-                               "model: check that the template renders your tools, or try `tool_choice: \"required\"`.")
-        else:
-            r["advice"].append("If your client still sees a problem, look at the request (tool_choice, chat "
-                               "template) or the client, not the parser.")
+        r["advice"].append("If your client still sees a problem, look at the request (tool_choice, chat template) "
+                           "or the client, not the parser.")
     return r
 
 
@@ -632,39 +627,48 @@ def raw_issues(fmt, text, result):
 
 
 def to_markdown(engine_name, version, r, text):
+    """The report a user attaches upstream: verdict, the model's output, expected vs returned, and how to rerun."""
     ns = r["non_streaming"] or {}
-    L = [f"# toolcall-check: your output on {engine_name} {version}, `--tool-call-parser {r['parser']}`", "",
+    exp = r.get("expected")
+
+    def js(x):
+        return ["```json", json.dumps(x, ensure_ascii=False, indent=1), "```", ""]
+
+    L = [f"# Tool-call parsing: {engine_name} {version}, `--tool-call-parser {r['parser']}`", "",
          f"**{r['verdict']}**", ""]
     if r["advice"]:
         L += ["What to do:", ""] + [f"- {a}" for a in r["advice"]] + [""]
-    L += ["Without streaming the parser returns:", "```json",
-          json.dumps({"content": ns.get("content"), "tool_calls": ns.get("calls")}, ensure_ascii=False, indent=1),
-          "```", ""]
-    for i, s in enumerate(r["streaming"], 1):
-        L += [f"## Streaming difference {i}", "",
-              f"Fails in {len(s['splits_failed'])} of {s['splits_total']} delta splits"
-              + ("" if s["one_token_ok"] else ", including one token per delta") + ".", ""]
-        if s["shared"]:
-            L += ["Triggered when these arrive in one delta: " + ", ".join(f"`{x}`" for x in s["shared"]), ""]
-        L += ["Minimal deltas:", "```json", json.dumps(s["deltas"], ensure_ascii=False, indent=1), "```", ""]
-        L += [f"- {e}" for e in s["errors"]]
-        L += [("- Streaming matches your output here." if s["matches_output"] else
-               "- Compared with your output: " + "; ".join(s["vs_output"]) + ".")] + [""]
-    for key, title in (("server_returned", "Your server returned (non-streaming)"),
-                       ("server_streamed", "Your server streamed")):
+    L += ["## The model's raw output", "", "Decoded with special tokens kept:", "```text", text, "```", ""]
+    if exp:
+        L += ["## What the model wrote (expected result)", ""] + js(
+            {"content": exp.get("content"), "tool_calls": exp["calls"],
+             **({"reasoning": exp["reasoning"]} if exp.get("reasoning") is not None else {})})
+    for key, title in (("server_returned", "What the server returned (non-streaming)"),
+                       ("server_streamed", "What the server streamed (as the client assembled it)")):
         if r.get(key) is not None:
             diff = r.get(key.replace("returned", "vs_output").replace("streamed", "streamed_vs_output")) or []
-            L += [f"## {title}", "", "```json", json.dumps(r[key], ensure_ascii=False, indent=1), "```", "",
-                  ("- Matches your output." if not diff else "- Compared with your output: " + "; ".join(diff) + "."), ""]
+            L += [f"## {title}", ""] + js(r[key]) + [
+                "Matches the expected result." if not diff else "Differs: " + "; ".join(diff) + ".", ""]
     if r.get("exact_deltas"):
         x = r["exact_deltas"]
-        L += [f"## Replay with your server's {len(x['deltas'])} deltas", "",
-              ("- Correct." if not x["diff"] else "- " + "; ".join(x["diff"]) + "."), "",
-              "Deltas as your server sent them:", "```json", json.dumps(x["deltas"], ensure_ascii=False, indent=1), "```", ""]
+        L += [f"## Replay with the server's own {len(x['deltas'])} deltas", "",
+              ("Correct." if not x["diff"] else "Same parser, same deltas: " + "; ".join(x["diff"]) + "."), "",
+              "Deltas as the server sent them:"] + js(x["deltas"])
+    L += ["## Replay without streaming", ""] + js({"content": ns.get("content"), "tool_calls": ns.get("calls")})
+    for i, st in enumerate(r["streaming"], 1):
+        L += [f"## Streaming failure {i}", "",
+              f"Fails in {len(st['splits_failed'])} of {st['splits_total']} delta splits"
+              + ("" if st["one_token_ok"] else ", including one token per delta") + ": " + "; ".join(st["errors"]) + ".",
+              ""]
+        if st["shared"]:
+            L += ["Triggered when these arrive in one delta: " + ", ".join(f"`{x}`" for x in st["shared"]), ""]
+        L += ["Minimal deltas (the server calls the parser once per delta):"] + js(st["deltas"])
     if r["other_parsers_that_find_calls"]:
         L += ["Other parsers that find tool calls in this output: "
               + ", ".join(f"`{p}`" for p in r["other_parsers_that_find_calls"]), ""]
-    L += ["Your output:", "```text", text, "```", "",
-          "Wrong or missing diagnosis? Open an issue with this report attached: "
-          "https://github.com/<owner>/toolcall-check/issues/new?template=wrong-diagnosis.md"]
+    L += ["## Reproduce", "", "Save the raw output above as `raw.txt`, then:", "```bash",
+          f"pip install {engine_name}=={version} toolcall-check   # no GPU needed",
+          f"toolcall-check --engine {engine_name} --parser {r['parser']} --output raw.txt", "```", "",
+          "Generated by [toolcall-check](https://pypi.org/project/toolcall-check/). Wrong or missing diagnosis? "
+          "Open an issue there with this report attached."]
     return "\n".join(L)
