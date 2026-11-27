@@ -1,4 +1,4 @@
-# toolcheck: vllm 0.20.2, `--tool-call-parser pythonic`
+# toolcall-check: vllm 0.20.2, `--tool-call-parser pythonic`
 
 **6 distinct problem(s)** in 224 runs over 12 cases.
 

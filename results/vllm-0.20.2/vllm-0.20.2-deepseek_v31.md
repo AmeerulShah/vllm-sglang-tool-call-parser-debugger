@@ -1,4 +1,4 @@
-# toolcheck: vllm 0.20.2, `--tool-call-parser deepseek_v31`
+# toolcall-check: vllm 0.20.2, `--tool-call-parser deepseek_v31`
 
 **7 distinct problem(s)** in 336 runs over 12 cases.
 

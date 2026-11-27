@@ -1,4 +1,4 @@
-# toolcheck: vllm 0.30.0, `--tool-call-parser llama3_json`
+# toolcall-check: vllm 0.30.0, `--tool-call-parser llama3_json`
 
 **1 distinct problem(s)** in 224 runs over 12 cases.
 

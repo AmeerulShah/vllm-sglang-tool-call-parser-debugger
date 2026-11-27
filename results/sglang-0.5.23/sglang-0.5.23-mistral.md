@@ -1,4 +1,4 @@
-# toolcheck: sglang 0.5.23, `--tool-call-parser mistral`
+# toolcall-check: sglang 0.5.23, `--tool-call-parser mistral`
 
 **2 distinct problem(s)** in 336 runs over 12 cases.
 

@@ -94,7 +94,10 @@ def check_parser(engine, fmt_name, cases=CASES, strategies=STRATEGIES, tools=TOO
     fmt, markers = FORMATS[fmt_name]
     parser = engine.parser_name(fmt_name)
     tk = TOKENIZER.get(fmt_name)
-    faketok.set_text_splitter(realtok.SPLITTERS[tk]() if tk else None)
+    try:
+        faketok.set_text_splitter(realtok.SPLITTERS[tk]() if tk else None)
+    except ImportError:  # e.g. mistral-common not installed: fall back to word-sized pieces
+        faketok.set_text_splitter(None)
     faketok.set_skipped(SKIPPED[fmt_name] if fmt_name in SKIPPED else [])
     cannot = CANNOT.get(fmt_name, ())
     failures, runs = [], 0

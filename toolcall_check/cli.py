@@ -1,7 +1,7 @@
-"""toolcheck: does your serving engine return the tool calls your model actually made?
+"""toolcall-check: does your serving engine return the tool calls your model actually made?
 
-    toolcheck --engine vllm --parser deepseek_v31
-    toolcheck --engine vllm --all            # every supported parser, one summary table
+    toolcall-check --engine vllm --parser deepseek_v31
+    toolcall-check --engine vllm --all            # every supported parser, one summary table
 """
 from __future__ import annotations
 
@@ -27,12 +27,12 @@ def _engine(name):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="toolcheck", description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="toolcall-check", description=__doc__.splitlines()[0])
     ap.add_argument("--engine", default="vllm", choices=["vllm", "sglang"])
     ap.add_argument("--parser", help="tool-call parser name as passed to the engine; see --list")
     ap.add_argument("--all", action="store_true", help="check every supported parser")
     ap.add_argument("--list", action="store_true", help="list supported parsers")
-    ap.add_argument("--out", default="toolcheck-report", help="directory for reports (markdown + json)")
+    ap.add_argument("--out", default="toolcall-check-report", help="directory for reports (markdown + json)")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args(argv)
 

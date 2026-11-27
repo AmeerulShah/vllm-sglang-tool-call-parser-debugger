@@ -49,7 +49,7 @@ def sentence(b):
 
 
 def to_markdown(engine, version, parser, bugs, runs, cases_run):
-    lines = [f"# toolcheck: {engine} {version}, `--tool-call-parser {parser}`", ""]
+    lines = [f"# toolcall-check: {engine} {version}, `--tool-call-parser {parser}`", ""]
     if not bugs:
         lines += [f"**Pass.** {runs} runs over {cases_run} cases, every stream split: every tool call, argument "
                   "and text came back exactly as the model wrote it.", ""]

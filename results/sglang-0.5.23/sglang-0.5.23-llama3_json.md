@@ -1,4 +1,4 @@
-# toolcheck: sglang 0.5.23, `--tool-call-parser llama3_json`
+# toolcall-check: sglang 0.5.23, `--tool-call-parser llama3_json`
 
 **2 distinct problem(s)** in 224 runs over 12 cases.
 

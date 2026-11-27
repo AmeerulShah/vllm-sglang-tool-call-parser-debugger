@@ -1,10 +1,10 @@
-# Validation: does toolcheck catch the bugs users actually hit?
+# Validation: does toolcall-check catch the bugs users actually hit?
 
 Three tests, all reproducible with the commands at the end. The raw output is in `results/` and `validation/`.
 
 ## 1. Exact replays: the reporters' own inputs give the reporters' own symptoms
 
-`validation/reported.py` feeds each issue's model output and stream deltas, copied from its reproduction, through toolcheck's drivers. A bug should reproduce on the versions it affected and pass on the versions that fixed it.
+`validation/reported.py` feeds each issue's model output and stream deltas, copied from its reproduction, through toolcall-check's drivers. A bug should reproduce on the versions it affected and pass on the versions that fixed it.
 
 | Issue | Reported problem | vLLM 0.20.2 (May) | 0.30.0 (Sep) | 0.34.0 (Nov) |
 |---|---|---|---|---|
@@ -27,13 +27,13 @@ Three tests, all reproducible with the commands at the end. The raw output is in
 | [sglang#42373](https://github.com/sgl-project/sglang/issues/42373) | DeepSeek V3.1: whole call in one delta, arguments lost | reproduces | open |
 | [sglang#42327](https://github.com/sgl-project/sglang/issues/42327) | DeepSeek V3: closing fence and end tokens in one delta, arguments `{}` | reproduces | open |
 
-15 of 15 reproduce where they should, and the vLLM fixes show up in the right release. Where the report prints its output, toolcheck's output is identical: `{"n": "5", "x": "22.8", "b": "true", "arr": ["1", "2.5"]}` for #47906, and `{"exact": true, "limit": "null", "tolerance": "1e-05", …}` for #41316. So the drivers call the parsers the way the servers do.
+15 of 15 reproduce where they should, and the vLLM fixes show up in the right release. Where the report prints its output, toolcall-check's output is identical: `{"n": "5", "x": "22.8", "b": "true", "arr": ["1", "2.5"]}` for #47906, and `{"exact": true, "limit": "null", "tolerance": "1e-05", …}` for #41316. So the drivers call the parsers the way the servers do.
 
-## 2. Blind detection: toolcheck's own cases find the same bugs without being told
+## 2. Blind detection: toolcall-check's own cases find the same bugs without being told
 
-`toolcheck --all` uses 12 generic cases (one call, text before and after, two and three calls, nested arguments, negatives and floats, unicode, empty arguments, false/null/[], braces in prose, no call). It never sees the issues. On each version it flagged every bug above that the version had, and passed the ones that version had fixed:
+`toolcall-check --all` uses 12 generic cases (one call, text before and after, two and three calls, nested arguments, negatives and floats, unicode, empty arguments, false/null/[], braces in prose, no call). It never sees the issues. On each version it flagged every bug above that the version had, and passed the ones that version had fixed:
 
-| Bug | Version(s) | What toolcheck reported (trigger = the tokens that must share one delta) |
+| Bug | Version(s) | What toolcall-check reported (trigger = the tokens that must share one delta) |
 |---|---|---|
 | vllm#45439 | 0.20.2 | qwen3_coder: tool call dropped, trigger `<tool_call>…</tool_call>` |
 | vllm#45440 | 0.20.2 | qwen3_coder: second call lost, trigger `</tool_call>…<tool_call>…` |
@@ -68,13 +68,13 @@ Tracker state that no longer matches the code:
 
 ## Why the results are trustworthy
 
-- **Real parser code, real server path.** toolcheck imports the engine's own parsers and follows that version's serving code:
+- **Real parser code, real server path.** toolcall-check imports the engine's own parsers and follows that version's serving code:
   - vLLM 0.31 and later: `ChatStreamProcessor`.
   - vLLM 0.2x to 0.30: `parse_delta(..., finished=)`.
   - Earlier vLLM: `parse_delta` plus the server's end-of-stream argument flush.
   - SGLang: `parse_stream_chunk`, then `parse_stream_end`, then `_check_for_unstreamed_tool_args`.
 - **Only cuts a real tokenizer can make.**
-  - Text is cut at the model's own pre-tokenizer boundaries: the Qwen, Llama 3 and DeepSeek V3 patterns, copied from their `tokenizer.json`. Mistral uses its real tokenizer, bundled with `mistral-common`. Byte-level BPE never merges across a pre-token boundary, so every delta boundary toolcheck uses also exists in the real tokenizer.
+  - Text is cut at the model's own pre-tokenizer boundaries: the Qwen, Llama 3 and DeepSeek V3 patterns, copied from their `tokenizer.json`. Mistral uses its real tokenizer, bundled with `mistral-common`. Byte-level BPE never merges across a pre-token boundary, so every delta boundary toolcall-check uses also exists in the real tokenizer.
   - This mattered once. An early version cut `":` into `"` and `:`, which no Mistral tokenizer does, and reported a Mistral bug that real token boundaries do not produce. Real boundaries removed it.
 - **Special tokens behave as in the model.** Each marker is skipped or kept on decode according to the model's `tokenizer_config.json`:
   - Qwen3, DeepSeek V3, GLM-4.5, Kimi K2 and MiniMax-M2 tool markers are `"special": false`, so they stay in the text.
@@ -88,7 +88,7 @@ Tracker state that no longer matches the code:
 
 ```bash
 # sources only, no GPU: pip download vllm==X --no-deps, unpack the .py files
-PYTHONPATH=<vllm-src>:. python -m toolcheck.cli --engine vllm --all --out results/vllm-X
+PYTHONPATH=<vllm-src>:. python -m toolcall_check.cli --engine vllm --all --out results/vllm-X
 PYTHONPATH=<vllm-src>:. python validation/reported.py
 TOOLCHECK_ENGINE=sglang PYTHONPATH=<sglang-src>:. python validation/reported.py
 python validation/matrix.py

@@ -1,4 +1,4 @@
-# toolcheck: vllm 0.30.0, `--tool-call-parser glm47`
+# toolcall-check: vllm 0.30.0, `--tool-call-parser glm47`
 
 **1 distinct problem(s)** in 336 runs over 12 cases.
 

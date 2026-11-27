@@ -1,4 +1,4 @@
-# toolcheck: vllm 0.20.2, `--tool-call-parser qwen3_coder`
+# toolcall-check: vllm 0.20.2, `--tool-call-parser qwen3_coder`
 
 **6 distinct problem(s)** in 336 runs over 12 cases.
 

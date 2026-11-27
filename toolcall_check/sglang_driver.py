@@ -15,7 +15,7 @@ from sglang.srt.function_call.function_call_parser import FunctionCallParser
 from .faketok import MarkerTokenizer
 from .util import time_limit
 
-# toolcheck format -> SGLang --tool-call-parser name
+# toolcall-check format -> SGLang --tool-call-parser name
 NAMES = {
     "hermes": "hermes", "qwen3_coder": "qwen3_coder", "mistral": "mistral", "mistral_pre_v11": "mistral",
     "llama3_json": "llama3", "pythonic": "pythonic", "deepseek_v3": "deepseekv3", "deepseek_v31": "deepseekv31",

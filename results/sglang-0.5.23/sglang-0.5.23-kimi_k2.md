@@ -1,4 +1,4 @@
-# toolcheck: sglang 0.5.23, `--tool-call-parser kimi_k2`
+# toolcall-check: sglang 0.5.23, `--tool-call-parser kimi_k2`
 
 **1 distinct problem(s)** in 336 runs over 12 cases.
 

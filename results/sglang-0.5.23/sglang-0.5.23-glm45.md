@@ -1,4 +1,4 @@
-# toolcheck: sglang 0.5.23, `--tool-call-parser glm45`
+# toolcall-check: sglang 0.5.23, `--tool-call-parser glm45`
 
 **4 distinct problem(s)** in 336 runs over 12 cases.
 

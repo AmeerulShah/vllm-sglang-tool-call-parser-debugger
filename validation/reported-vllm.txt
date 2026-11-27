@@ -1,4 +1,3 @@
-WARNING 11-27 01:15:21 [__init__.py:28] The vLLM package was not found, so its version could not be inspected. This may cause platform detection to fail.
 vLLM 0.20.2
   vllm#45439  REPRODUCES: expected 1 tool call(s), got 0
   vllm#45440  REPRODUCES: expected 2 tool call(s), got 1
@@ -9,9 +8,6 @@ vLLM 0.20.2
   vllm#48975  REPRODUCES: call 0: arguments are not valid JSON: '{"city":"San Francisco"}Estimating the weather...'
   vllm#48318  REPRODUCES: crash: IndexError: list index out of range
   vllm#47906  fixed (matches the model output)
-WARNING 11-27 01:15:26 [__init__.py:27] The vLLM package was not found, so its version could not be inspected. This may cause platform detection to fail.
-WARNING 11-27 01:15:30 [importing.py:83] Triton is installed, but `triton.backends` could not be imported. Disabling Triton.
-INFO 11-27 01:15:30 [importing.py:98] Triton not installed or not compatible; certain GPU-related functions will not be available.
 vLLM 0.30.0
   vllm#45439  fixed (matches the model output)
   vllm#45440  fixed (matches the model output)

@@ -1,4 +1,4 @@
-# toolcheck: vllm 0.30.0, `--tool-call-parser gemma4`
+# toolcall-check: vllm 0.30.0, `--tool-call-parser gemma4`
 
 **3 distinct problem(s)** in 336 runs over 12 cases.
 

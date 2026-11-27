@@ -1,11 +1,11 @@
-# toolcheck
+# toolcall-check
 
-**For teams serving open models with tool calling on vLLM or SGLang: toolcheck tells you, in one command and without a GPU, whether your engine version returns the tool calls your model actually wrote, including when it streams several tokens at a time.**
+**For teams serving open models with tool calling on vLLM or SGLang: toolcall-check tells you, in one command and without a GPU, whether your engine version returns the tool calls your model actually wrote, including when it streams several tokens at a time.**
 
 ```bash
-pip install toolcheck            # next to the vLLM or SGLang you run
-toolcheck --engine vllm --parser deepseek_v31
-toolcheck --engine sglang --all  # every supported parser, one table
+pip install toolcall-check            # next to the vLLM or SGLang you run
+toolcall-check --engine vllm --parser deepseek_v31
+toolcall-check --engine sglang --all  # every supported parser, one table
 ```
 
 ## Why
@@ -20,12 +20,14 @@ Agents break when the server mangles a tool call: a call silently dropped, argum
 4. Checks what a client receives: every call, name, argument and character of text.
 5. Shrinks each failure to the exact tokens that must share a delta to trigger it, and writes a report a maintainer can act on: model output, deltas, expected and actual result.
 
+Black-box checkers such as toolcall-conformance query a running server with a live model and take whatever chunking the model happens to produce. toolcall-check needs neither a GPU nor a model, tries every stream split on purpose, and names the exact tokens that trigger each failure.
+
 ## What it found
 
 | | Result |
 |---|---|
 | Bugs users reported, replayed exactly | 15 of 15 reproduce on the affected versions; the fixed ones pass on the versions that fixed them |
-| The same bugs, found blind by toolcheck's own test cases | 16 of 16, on the right versions |
+| The same bugs, found blind by toolcall-check's own test cases | 16 of 16, on the right versions |
 | Issue-tracker state that is wrong | 4 closed SGLang issues still reproduce on 0.5.23 (3 were closed by a stale bot). 3 open vLLM issues are already fixed in 0.34.0 |
 | Not yet reported (vLLM 0.34.0) | DeepSeek V3/V3.1 cut the text next to a tool call (the same bug is open in SGLang as #42136). Mistral v11+ still puts trailing text into the arguments when streaming, after #48975 fixed only the non-streaming case |
 

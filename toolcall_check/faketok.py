@@ -12,7 +12,7 @@ import re
 _PIECE = re.compile(r" ?[A-Za-z]+| ?\d{1,3}| ?[^\sA-Za-z\d]|\s+", re.S)
 
 # How ordinary (non-marker) text is cut into tokens. Default: word-sized pieces.
-# `toolcheck.realtok` swaps in a model's real tokenizer where one is available offline.
+# `toolcall_check.realtok` swaps in a model's real tokenizer where one is available offline.
 _text_splitter = _PIECE.findall
 
 
@@ -31,7 +31,7 @@ def set_text_splitter(fn):
 
 
 class MarkerTokenizer:
-    def __init__(self, special_tokens, name="toolcheck/marker-tokenizer", skipped="default"):
+    def __init__(self, special_tokens, name="toolcall-check/marker-tokenizer", skipped="default"):
         """`special_tokens`: every marker, each one token. `skipped`: the markers the model's tokenizer
         flags "special": true, which decoding with skip_special_tokens drops; the rest are added tokens
         that always stay in the text (most tool markers: Qwen3, DeepSeek V3, GLM-4.5, Kimi K2, MiniMax-M2)."""

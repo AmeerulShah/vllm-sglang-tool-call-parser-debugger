@@ -12,14 +12,14 @@ import json
 import logging
 import sys
 
-from toolcheck import faketok, realtok
+from toolcall_check import faketok, realtok
 import os
 if os.environ.get("TOOLCHECK_ENGINE") == "sglang":
-    from toolcheck import sglang_driver as E
+    from toolcall_check import sglang_driver as E
 else:
-    from toolcheck import vllm_driver as E
-from toolcheck.cases import Call, Case
-from toolcheck.runner import compare
+    from toolcall_check import vllm_driver as E
+from toolcall_check.cases import Call, Case
+from toolcall_check.runner import compare
 
 logging.disable(logging.CRITICAL)
 

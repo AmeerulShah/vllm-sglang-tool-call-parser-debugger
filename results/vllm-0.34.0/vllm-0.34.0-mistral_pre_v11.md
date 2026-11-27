@@ -1,4 +1,4 @@
-# toolcheck: vllm 0.34.0, `--tool-call-parser mistral_pre_v11`
+# toolcall-check: vllm 0.34.0, `--tool-call-parser mistral_pre_v11`
 
 **1 distinct problem(s)** in 336 runs over 12 cases.
 

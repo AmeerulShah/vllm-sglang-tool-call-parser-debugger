@@ -1,4 +1,4 @@
-# toolcheck: sglang 0.5.23, `--tool-call-parser qwen3_coder`
+# toolcall-check: sglang 0.5.23, `--tool-call-parser qwen3_coder`
 
 **1 distinct problem(s)** in 336 runs over 12 cases.
 
