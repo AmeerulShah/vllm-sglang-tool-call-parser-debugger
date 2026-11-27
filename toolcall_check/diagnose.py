@@ -324,11 +324,19 @@ def compare_expected(exp, got, tools):
         if exp.get("quoted") and len(have) > len(want):
             issues.append("it turns tool-call markup that the model quoted (in a code fence or backticks) into a "
                           "real tool call")
-        msg = f"{len(want)} tool call(s) in your output, {len(have)} returned"
-        if missing:
-            msg += " (missing: " + ", ".join(f"`{m}`" for m in missing) + ")"
-        if extra:
-            msg += " (not written by the model as a call: " + ", ".join(f"`{m}`" for m in extra) + ")"
+        count = f"{len(want)} written, {len(have)} returned"
+        names = lambda xs: ", ".join(f"`{m}`" for m in xs)  # noqa: E731
+        if missing and not extra:
+            msg = (f"the call{'s' if len(missing) > 1 else ''} to {names(missing)} "
+                   f"{'are' if len(missing) > 1 else 'is'} lost ({count})")
+        elif extra and not missing:
+            msg = f"an extra call to {names(extra)} that the model did not write ({count})"
+        else:
+            msg = f"{len(want)} tool call(s) written, {len(have)} returned"
+            if missing:
+                msg += " (lost: " + names(missing) + ")"
+            if extra:
+                msg += " (not written by the model as a call: " + names(extra) + ")"
         issues.append(msg)
     for i, (w, h) in enumerate(zip(want, have)):
         if h["name"] != w["name"]:
@@ -381,7 +389,7 @@ def compare_expected(exp, got, tools):
     issues = list(dict.fromkeys(issues))
     if exp.get("quoted") and any(i.startswith("it turns tool-call markup") for i in issues):
         # The quoted markup explains the extra call and the missing text; don't list them as separate problems.
-        issues = [i for i in issues if not (i.startswith(f"{len(want)} tool call(s)") or i.startswith("your text")
+        issues = [i for i in issues if not (" written, " in i or i.startswith("your text")
                                             or i.startswith("returned call(s) to tool(s) not in"))]
     return issues
 
@@ -427,7 +435,7 @@ def _add_stream_verdict(r, ns_ok):
             r["verdict"] += " Streaming gives the same wrong result."
         return
     multi_only = all(x["one_token_ok"] for x in r["streaming"])
-    when = " when several tokens share a delta" if multi_only else ", at any delta size"
+    when = ", when several tokens share a delta," if multi_only else ", at any delta size,"
     errs = list(dict.fromkeys(e for x in r["streaming"] for e in x["errors"]))
     ns_diff = r.get("non_streaming_vs_output") or []
     new = [e for e in errs if not any(e[:30] == n[:30] for n in ns_diff)]
@@ -435,7 +443,7 @@ def _add_stream_verdict(r, ns_ok):
         r["verdict"] += " Streaming gets it wrong the same way."
     else:
         r["verdict"] = (r["verdict"] + " " if r["verdict"] else "") + \
-            (f"With streaming{when}, it gets it wrong" + (" too" if not ns_ok else "") + ": "
+            (f"With streaming{when} the {r['parser']} parser gets it wrong" + (" too" if not ns_ok else "") + ": "
              + "; ".join(new[:2]) + (f" (+{len(new) - 2} more in the report)" if len(new) > 2 else "") + ".")
     if ns_ok:
         r["advice"].insert(0, "Workaround now: `\"stream\": false` for tool-calling requests (non-streaming returns "

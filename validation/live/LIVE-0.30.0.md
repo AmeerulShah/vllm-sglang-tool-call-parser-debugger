@@ -148,7 +148,7 @@ toolcall-check · vllm 0.30.0 · --tool-call-parser internlm · server vllm 0.30
 
   note: parser not given: checking --tool-call-parser internlm, the format this output is in. Pass --parser if your server uses another.
 
-✗ Your server streamed a wrong result, and the internlm parser causes it: 1 tool call(s) in your output, 0 returned (missing: `get_weather`).
+✗ Your server streamed a wrong result, and the internlm parser causes it: the call to `get_weather` is lost (1 written, 0 returned).
 
   The model wrote:          get_weather({"city": "Tokyo"}), text "Sure, let me check."
   Your server streamed:     text "Sure, let me check."  [wrong]
@@ -163,7 +163,7 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-internlm-output.md
-Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20internlm%20tool%20parser%3A%201%20tool%20call%28s%29%20written%2C%200%20returned%20%28missing%3A%20%60get_weather%60%29%20when%20several%20tokens%20share%20a%20stream%20delta
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20internlm%20tool%20parser%3A%20the%20call%20to%20%60get_weather%60%20is%20lost%20%281%20written%2C%200%20returned%29%20when%20several%20tokens%20share%20a%20stream%20delta
 ```
 
 ### vllm#48020: DeepSeek V3.1, call body and end token in one step
@@ -174,8 +174,8 @@ toolcall-check · vllm 0.30.0 · --tool-call-parser deepseek_v31 · server vllm 
 
   note: parser not given: checking --tool-call-parser deepseek_v31, the format this output is in. Pass --parser if your server uses another.
 
-✗ Your server streamed a wrong result, and the deepseek_v31 parser causes it: 1 tool call(s) in your output, 0 returned (missing: `get_weather`).
-  All splits: With streaming when several tokens share a delta, it gets it wrong: 1 tool call(s) in your output, 0 returned (missing: `get_weather`); call 0 (`get_weather`) is missing parameter(s) `city` (+1 more in the report).
+✗ Your server streamed a wrong result, and the deepseek_v31 parser causes it: the call to `get_weather` is lost (1 written, 0 returned).
+  All splits: With streaming, when several tokens share a delta, the deepseek_v31 parser gets it wrong: the call to `get_weather` is lost (1 written, 0 returned); call 0 (`get_weather`) is missing parameter(s) `city` (+1 more in the report).
 
   The model wrote:          get_weather({"city": "Paris"})
   Your server streamed:     nothing (no call, no text)  [wrong]
@@ -191,7 +191,7 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-deepseek_v31-output.md
-Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20deepseek_v31%20tool%20parser%3A%201%20tool%20call%28s%29%20written%2C%200%20returned%20%28missing%3A%20%60get_weather%60%29%20when%20several%20tokens%20share%20a%20stream%20delta
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20deepseek_v31%20tool%20parser%3A%20the%20call%20to%20%60get_weather%60%20is%20lost%20%281%20written%2C%200%20returned%29%20when%20several%20tokens%20share%20a%20stream%20delta
 ```
 
 ### same DeepSeek V3.1 output, 1 token per step
@@ -203,7 +203,7 @@ toolcall-check · vllm 0.30.0 · --tool-call-parser deepseek_v31 · server vllm 
   note: parser not given: checking --tool-call-parser deepseek_v31, the format this output is in. Pass --parser if your server uses another.
 
 ! Your server streamed this response correctly: its deltas did not trigger a parser bug. But the same output breaks under other delta splits:
-  With streaming when several tokens share a delta, it gets it wrong: 1 tool call(s) in your output, 0 returned (missing: `get_weather`); call 0 (`get_weather`) is missing parameter(s) `city` (+1 more in the report).
+  With streaming, when several tokens share a delta, the deepseek_v31 parser gets it wrong: the call to `get_weather` is lost (1 written, 0 returned); call 0 (`get_weather`) is missing parameter(s) `city` (+1 more in the report).
 
   The model wrote:          get_weather({"city": "Paris"})
   Your server streamed:     get_weather({"city": "Paris"})  [matches]
@@ -218,7 +218,7 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-deepseek_v31-output.md
-Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20deepseek_v31%20tool%20parser%3A%201%20tool%20call%28s%29%20written%2C%200%20returned%20%28missing%3A%20%60get_weather%60%29%20when%20several%20tokens%20share%20a%20stream%20delta
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20deepseek_v31%20tool%20parser%3A%20the%20call%20to%20%60get_weather%60%20is%20lost%20%281%20written%2C%200%20returned%29%20when%20several%20tokens%20share%20a%20stream%20delta
 ```
 
 ### reasoning: qwen3 + hermes, thinking then a call, 3 tokens per step
@@ -275,8 +275,8 @@ toolcall-check · vllm 0.30.0 · --tool-call-parser qwen3_coder · server vllm 0
   note: your server returned reasoning_content but no --reasoning-parser was given: assuming <think>...</think> reasoning (qwen3); pass --reasoning-parser NAME for an exact check
   note: the output has </think> without <think>: assuming the chat template opens thinking in the prompt
 
-✗ Your server streamed a wrong result, and the qwen3_coder parser causes it: 1 tool call(s) in your output, 2 returned (not written by the model as a call: `function_name`); call 0 is named `function_name`, the model wrote `get_weather`.
-  All splits: Without streaming, the qwen3_coder parser gets this output wrong: 1 tool call(s) in your output, 2 returned (not written by the model as a call: `function_name`); call 0 is named `function_name`, the model wrote `get_weather` (+2 more in the report). With streaming, at any delta size, it gets it wrong too: extra text returned as content: 'Now call it.'.
+✗ Your server streamed a wrong result, and the qwen3_coder parser causes it: an extra call to `function_name` that the model did not write (1 written, 2 returned); call 0 is named `function_name`, the model wrote `get_weather`.
+  All splits: Without streaming, the qwen3_coder parser gets this output wrong: an extra call to `function_name` that the model did not write (1 written, 2 returned); call 0 is named `function_name`, the model wrote `get_weather` (+2 more in the report). With streaming, at any delta size, the qwen3_coder parser gets it wrong too: extra text returned as content: 'Now call it.'.
 
   The model wrote:          thinking "The format is: <tool_call> <function=fun...", get_weather({"city": "Paris"})
   Your server streamed:     thinking "The format is:", function_name({"parameter_name": "value"}), get_weather({"city": "Paris"}), text "Now call it."  [wrong]
@@ -289,7 +289,7 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-qwen3_coder-output.md
-Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20qwen3_coder%20tool%20parser%3A%201%20tool%20call%28s%29%20written%2C%202%20returned%20%28not%20written%20by%20the%20model%20as%20a%20call%3A%20%60function_name%60%29%20%28without%20streaming%29
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20qwen3_coder%20tool%20parser%3A%20an%20extra%20call%20to%20%60function_name%60%20that%20the%20model%20did%20not%20write%20%281%20written%2C%202%20returned%29%20%28without%20streaming%29
 ```
 
 ### new: DeepSeek V3.1 text end and call start in one step
@@ -301,7 +301,7 @@ toolcall-check · vllm 0.30.0 · --tool-call-parser deepseek_v31 · server vllm 
   note: parser not given: checking --tool-call-parser deepseek_v31, the format this output is in. Pass --parser if your server uses another.
 
 ✗ Your server streamed a wrong result, and the deepseek_v31 parser causes it: your text 'Let me check that for you.' is not returned as content (content: 'Let me check that').
-  All splits: With streaming when several tokens share a delta, it gets it wrong: 1 tool call(s) in your output, 0 returned (missing: `get_weather`); your text 'Let me check that for you.' is not returned as content (content: 'Let me check that for you') (+2 more in the report).
+  All splits: With streaming, when several tokens share a delta, the deepseek_v31 parser gets it wrong: the call to `get_weather` is lost (1 written, 0 returned); your text 'Let me check that for you.' is not returned as content (content: 'Let me check that for you') (+2 more in the report).
 
   The model wrote:          get_weather({"city": "Paris"}), text "Let me check that for you."
   Your server streamed:     get_weather({"city": "Paris"}), text "Let me check that"  [wrong]
@@ -317,6 +317,6 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-deepseek_v31-output.md
-Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20deepseek_v31%20tool%20parser%3A%201%20tool%20call%28s%29%20written%2C%200%20returned%20%28missing%3A%20%60get_weather%60%29%20when%20several%20tokens%20share%20a%20stream%20delta
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20deepseek_v31%20tool%20parser%3A%20the%20call%20to%20%60get_weather%60%20is%20lost%20%281%20written%2C%200%20returned%29%20when%20several%20tokens%20share%20a%20stream%20delta
 ```
 

@@ -15,7 +15,7 @@ toolcall-check · vllm 0.34.0 · --tool-call-parser internlm · server vllm 0.34
 
   note: parser not given: checking --tool-call-parser internlm, the format this output is in. Pass --parser if your server uses another.
 
-✗ Your server streamed a wrong result, and the internlm parser causes it: 1 tool call(s) in your output, 0 returned (missing: `get_weather`).
+✗ Your server streamed a wrong result, and the internlm parser causes it: the call to `get_weather` is lost (1 written, 0 returned).
 
   The model wrote:          get_weather({"city": "Tokyo"}), text "Sure, let me check."
   Your server streamed:     text "Sure, let me check."  [wrong]
@@ -30,7 +30,7 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): toolcall-check-report/vllm-0.34.0-internlm-output.md
-Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20internlm%20tool%20parser%3A%201%20tool%20call%28s%29%20written%2C%200%20returned%20%28missing%3A%20%60get_weather%60%29%20when%20several%20tokens%20share%20a%20stream%20delta
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20internlm%20tool%20parser%3A%20the%20call%20to%20%60get_weather%60%20is%20lost%20%281%20written%2C%200%20returned%29%20when%20several%20tokens%20share%20a%20stream%20delta
 ```
 
 ## What it tells you

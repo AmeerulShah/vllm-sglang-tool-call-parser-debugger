@@ -182,7 +182,7 @@ def issue_url(engine_name, r):
                                      else " (streaming)")
     else:
         what = r["verdict"].split(". ")[0].rstrip(".")
-    what = what.replace("your text", "text").replace("in your output", "written")
+    what = what.replace("your text", "text")
     title = f"[Bug]: {r['parser']} tool parser: {what}"
     title = title if len(title) <= 160 else title[:157] + "..."
     return f"https://github.com/{repo}/issues/new?title={quote(title)}"
