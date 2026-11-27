@@ -89,16 +89,21 @@ def _safe(fn, *a):
         return None, f"crash: {type(e).__name__}: {str(e)[:160]} at {tb.filename.split('/')[-1]}:{tb.lineno}"
 
 
-def check_parser(engine, fmt_name, cases=CASES, strategies=STRATEGIES, tools=TOOLS, do_minimize=True):
-    """`engine` provides run_nonstream(parser, markers, text, tools) and run_stream(..., split)."""
-    fmt, markers = FORMATS[fmt_name]
-    parser = engine.parser_name(fmt_name)
+def configure(fmt_name):
+    """Token boundaries and decode behaviour of the model family behind this format."""
     tk = TOKENIZER.get(fmt_name)
     try:
         faketok.set_text_splitter(realtok.SPLITTERS[tk]() if tk else None)
     except ImportError:  # e.g. mistral-common not installed: fall back to word-sized pieces
         faketok.set_text_splitter(None)
     faketok.set_skipped(SKIPPED[fmt_name] if fmt_name in SKIPPED else [])
+
+
+def check_parser(engine, fmt_name, cases=CASES, strategies=STRATEGIES, tools=TOOLS, do_minimize=True):
+    """`engine` provides run_nonstream(parser, markers, text, tools) and run_stream(..., split)."""
+    fmt, markers = FORMATS[fmt_name]
+    parser = engine.parser_name(fmt_name)
+    configure(fmt_name)
     cannot = CANNOT.get(fmt_name, ())
     failures, runs = [], 0
     for case in cases:

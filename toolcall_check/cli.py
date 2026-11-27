@@ -33,6 +33,8 @@ def main(argv=None):
     ap.add_argument("--all", action="store_true", help="check every supported parser")
     ap.add_argument("--list", action="store_true", help="list supported parsers")
     ap.add_argument("--out", default="toolcall-check-report", help="directory for reports (markdown + json)")
+    ap.add_argument("--output", metavar="FILE", help="check one real model output (raw text, special tokens kept)")
+    ap.add_argument("--tools", metavar="FILE", help="the request's tools as JSON (optional, for --output)")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args(argv)
 
@@ -52,6 +54,21 @@ def main(argv=None):
     logging.disable(logging.CRITICAL)  # parsers log swallowed exceptions; the report covers them
 
     version = engine.version()
+    if a.output:
+        from .diagnose import diagnose, to_markdown as diag_md
+        if len(parsers) != 1:
+            ap.error("--output needs exactly one --parser (the one your server uses)")
+        text = open(a.output, encoding="utf-8").read().rstrip("\n")
+        tools = json.load(open(a.tools)) if a.tools else None
+        r = diagnose(engine, parsers[0], text, tools)
+        os.makedirs(a.out, exist_ok=True)
+        md = diag_md(a.engine, version, r, text)
+        base = os.path.join(a.out, f"{a.engine}-{version}-{parsers[0]}-output")
+        open(base + ".md", "w").write(md)
+        json.dump(r, open(base + ".json", "w"), ensure_ascii=False, indent=1, default=str)
+        if not a.quiet:
+            print(md)
+        return 0 if "handles this output correctly" in r["verdict"] else 1
     os.makedirs(a.out, exist_ok=True)
     summary, worst = [], 0
     for p in parsers:

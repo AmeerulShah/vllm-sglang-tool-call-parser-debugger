@@ -1,0 +1,5 @@
+<tool_call>
+<function=get_weather>
+<parameter=truncated_param_no_gt<parameter=city>Dallas</parameter>
+</function>
+</tool_call>

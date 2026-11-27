@@ -1,0 +1,6 @@
+<tool_call>
+<function=ThinQ_Connect>
+<parameter=body>
+{"airConJobMode": "AIR_CLEAN", "windStrength": "HIGH", "monitoringEnabled": true}
+</function>
+</tool_call>
