@@ -55,7 +55,7 @@ Every run also writes a markdown report, ready to attach to an upstream issue.
 docker exec -i <container> sh -c 'pip install -q toolcall-check && toolcall-check --server http://localhost:8000 --request -' < failing_request.json
 ```
 
-**2. Watch every tool call your agent makes** (`watch --server URL`). A pass-through proxy: point your agent at it instead of the server, and it checks each tool-calling response as it happens, without slowing the stream. Your client gets the server's response unchanged. When a response comes back wrong, it prints the verdict and saves a report with the request and the raw output. So you don't need to know which request failed. Tested with the official `openai` client in front of vLLM's real server (`validation/live/WATCH.md`).
+**2. Watch every tool call your agent makes** (`watch --server URL`). A pass-through proxy: point your agent at it instead of the server, and it checks each tool-calling response as it happens, without slowing the stream. Your client gets the same response; the token ids the proxy asks for are removed. (SGLang sends no token ids while streaming, so there it checks non-streamed responses only.) When a response comes back wrong, it prints the verdict and saves a report with the request and the raw output. So you don't need to know which request failed. Tested with the official `openai` client in front of vLLM's real server (`validation/live/WATCH.md`).
 
 ```bash
 toolcall-check watch --server http://localhost:8000 --port 8001    # then use http://localhost:8001/v1
