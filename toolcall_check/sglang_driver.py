@@ -82,7 +82,7 @@ def version():
 def _tools(tools):
     return [Tool(type="function", function=Function(name=t["function"]["name"],
                                                     parameters=t["function"].get("parameters")))
-            for t in tools]
+            for t in tools or []]
 
 
 def _parser(name, markers, tools):
@@ -122,7 +122,7 @@ def run_stream(name, markers, text, tools, split, reasoning_parser=None):
             delta = "".join(g)
             if rp is not None:  # _process_reasoning_stream, then tool parsing on what is left
                 rtext, delta = rp.parse_stream_chunk(delta)
-                if gi == len(groups) - 1:
+                if gi == len(groups) - 1 and hasattr(rp, "parse_stream_end"):  # older servers have no end flush
                     er, en = rp.parse_stream_end()
                     rtext, delta = (rtext or "") + (er or ""), (delta or "") + (en or "")
                 reasoning += rtext or ""
