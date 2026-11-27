@@ -10,9 +10,17 @@ import asyncio, json, os, sys
 os.environ.setdefault("VLLM_TARGET_DEVICE", "cpu")
 port, parser, script = int(sys.argv[1]), sys.argv[2], json.load(open(sys.argv[3]))
 
-from vllm.platforms import current_platform
-type(current_platform).check_and_update_config = classmethod(lambda cls, c: None)
-from vllm.entrypoints.common.cli_args import make_arg_parser
+import vllm.platforms as _platforms
+from vllm.platforms.cpu import CpuPlatform
+_platforms._current_platform = CpuPlatform()  # older versions don't honour VLLM_TARGET_DEVICE
+CpuPlatform.check_and_update_config = classmethod(lambda cls, c: None)  # no model runs: skip the CPU backend checks
+try:
+    from vllm.entrypoints.common.cli_args import make_arg_parser
+except ImportError:
+    try:  # vLLM 0.30
+        from vllm.entrypoints.launchers.cli_args import make_arg_parser
+    except ImportError:  # vLLM 0.20
+        from vllm.entrypoints.openai.cli_args import make_arg_parser
 from vllm.utils.argparse_utils import FlexibleArgumentParser
 from vllm.engine.arg_utils import AsyncEngineArgs
 from vllm.config import VllmConfig
@@ -80,8 +88,11 @@ class ScriptedEngine:
 
 async def main():
     import uvicorn
-    from vllm.entrypoints.launchers.app import build_app
-    from vllm.entrypoints.launchers.api_server.app_state import init_app_state
+    try:
+        from vllm.entrypoints.launchers.app import build_app
+        from vllm.entrypoints.launchers.api_server.app_state import init_app_state
+    except ImportError:  # vLLM 0.20
+        from vllm.entrypoints.openai.api_server import build_app, init_app_state
     eng = ScriptedEngine()
     app = build_app(args, ("generate",), mc)
     await init_app_state(eng, app.state, args, ("generate",))

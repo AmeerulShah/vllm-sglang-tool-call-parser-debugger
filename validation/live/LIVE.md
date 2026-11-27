@@ -1,4 +1,4 @@
-# `--server` against vLLM 0.34.0's real server
+# `--server` against vLLM's real server (0.34.0 here; 0.30.0 and 0.20.2 in LIVE-0.30.0.md and LIVE-0.20.2.md)
 
 `validation/live/realserver.py` starts vLLM's own OpenAI server: its FastAPI app, chat route, chat template, tool parser, stream processor, `/detokenize` and `/version`. Only the model is replaced, by a scripted engine that emits chosen token ids in chosen groups per step. A tiny local tokenizer (`mkmodel.py`) carries the real tool-call markers as added tokens. Then `toolcall-check --server` runs against it exactly as a user would.
 
@@ -7,7 +7,7 @@ What this shows:
 - **In every wrong case, toolcall-check's replay of the server's own deltas gives exactly what vLLM's server streamed.** So its drivers reproduce the real serving path, not an approximation of it.
 - Multi-token steps (as with MTP or speculative decoding) trigger bugs that the same output streamed one token per step does not. The tool says which one the user hit, and flags the risk when the server happened to get it right.
 
-10 of 10 scenarios give the expected verdict. Reproduce: `VLLM_SRC=<vllm sources> python validation/live/scenarios.py`.
+10 of 10 scenarios give the expected verdict on each of vLLM 0.34.0, 0.30.0 and 0.20.2, which serve streams through three different code paths. In all 30 runs, toolcall-check's replay equals what the server returned or streamed. Reproduce: `VLLM_SRC=<vllm sources> python validation/live/scenarios.py`.
 
 ### correct call, no streaming
 expected: correct · exit 0
@@ -26,7 +26,7 @@ toolcall-check · vllm 0.34.0 · --tool-call-parser hermes · server vllm 0.34.0
 What to do:
   • If your client still sees a problem, look at the request (tool_choice, chat template) or the client, not the parser.
 
-Full report (ready to attach to an issue): /tmp/tmpab_tpc1y/out/vllm-0.34.0-hermes-output.md
+Full report (ready to attach to an issue): <work>/out/vllm-0.34.0-hermes-output.md
 ```
 
 ### correct call, 4 tokens per step (as with MTP)
@@ -47,7 +47,7 @@ toolcall-check · vllm 0.34.0 · --tool-call-parser hermes · server vllm 0.34.0
 What to do:
   • If your client still sees a problem, look at the request (tool_choice, chat template) or the client, not the parser.
 
-Full report (ready to attach to an issue): /tmp/tmp74dxkma1/out/vllm-0.34.0-hermes-output.md
+Full report (ready to attach to an issue): <work>/out/vllm-0.34.0-hermes-output.md
 ```
 
 ### text after the call, no streaming
@@ -68,7 +68,7 @@ toolcall-check · vllm 0.34.0 · --tool-call-parser hermes · server vllm 0.34.0
 What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
-Full report (ready to attach to an issue): /tmp/tmpuc8y9a99/out/vllm-0.34.0-hermes-output.md
+Full report (ready to attach to an issue): <work>/out/vllm-0.34.0-hermes-output.md
 ```
 
 ### vllm#65242: key after arguments, streamed
@@ -92,7 +92,7 @@ What to do:
   • Workaround now: `"stream": false` for tool-calling requests (non-streaming returns the right result).
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
-Full report (ready to attach to an issue): /tmp/tmpht_yqekc/out/vllm-0.34.0-hermes-output.md
+Full report (ready to attach to an issue): <work>/out/vllm-0.34.0-hermes-output.md
 ```
 
 ### vllm#63309: stray <tool_call> in prose, streamed
@@ -116,7 +116,7 @@ What to do:
   • Workaround now: `"stream": false` for tool-calling requests (non-streaming returns the right result).
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
-Full report (ready to attach to an issue): /tmp/tmpazg4y0vf/out/vllm-0.34.0-hermes-output.md
+Full report (ready to attach to an issue): <work>/out/vllm-0.34.0-hermes-output.md
 ```
 
 ### vllm#65774: repeated parameter, streamed
@@ -140,7 +140,7 @@ What to do:
   • Workaround now: `"stream": false` for tool-calling requests (non-streaming returns the right result).
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
-Full report (ready to attach to an issue): /tmp/tmpjm64p1ct/out/vllm-0.34.0-qwen3_coder-output.md
+Full report (ready to attach to an issue): <work>/out/vllm-0.34.0-qwen3_coder-output.md
 ```
 
 ### vllm#48347: text and call in one step
@@ -165,7 +165,7 @@ What to do:
   • Or keep streaming with one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
-Full report (ready to attach to an issue): /tmp/tmpg4if2zk6/out/vllm-0.34.0-internlm-output.md
+Full report (ready to attach to an issue): <work>/out/vllm-0.34.0-internlm-output.md
 ```
 
 ### vllm#48020: DeepSeek V3.1, call body and end token in one step
@@ -192,7 +192,7 @@ What to do:
   • Or keep streaming with one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
-Full report (ready to attach to an issue): /tmp/tmpws_glwkw/out/vllm-0.34.0-deepseek_v31-output.md
+Full report (ready to attach to an issue): <work>/out/vllm-0.34.0-deepseek_v31-output.md
 ```
 
 ### same DeepSeek V3.1 output, 1 token per step
@@ -218,7 +218,7 @@ What to do:
   • Or keep streaming with one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
-Full report (ready to attach to an issue): /tmp/tmp2o3kn4ij/out/vllm-0.34.0-deepseek_v31-output.md
+Full report (ready to attach to an issue): <work>/out/vllm-0.34.0-deepseek_v31-output.md
 ```
 
 ### new: DeepSeek V3.1 text end and call start in one step
@@ -245,6 +245,6 @@ What to do:
   • Or keep streaming with one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
-Full report (ready to attach to an issue): /tmp/tmpd73bzwol/out/vllm-0.34.0-deepseek_v31-output.md
+Full report (ready to attach to an issue): <work>/out/vllm-0.34.0-deepseek_v31-output.md
 ```
 
