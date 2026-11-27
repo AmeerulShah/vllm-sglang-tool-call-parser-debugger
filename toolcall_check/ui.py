@@ -123,6 +123,9 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
     ns = r.get("non_streaming") or {}
 
     def row(label, res, mark="", note=""):
+        if res is None:  # the replay crashed; the reason is in the diff
+            L.append(f"  {label:<26}{RED('crash')}  {mark}")
+            return
         L.append(f"  {label:<26}{calls_line(res.get('calls'), res.get('content'), res.get('reasoning'))}" + (f"  [{mark}]" if mark else "")
                  + (f" {DIM(note)}" if note else ""))
 
@@ -182,8 +185,11 @@ def issue_url(engine_name, r):
 
 def compare_results(a, b):
     """Differences between two client-visible results (calls and content), ignoring whitespace runs."""
+    if a is None or b is None:
+        return ["differ"]
+
     def norm(x):
-        return (" ".join((x.get("content") or "").split()),
+        return (" ".join((x.get("content") or "").split()), " ".join((x.get("reasoning") or "").split()),
                 [(c.get("name"), " ".join(str(c.get("arguments", "")).split())) for c in x.get("calls") or []])
     return [] if norm(a) == norm(b) else ["differ"]
 

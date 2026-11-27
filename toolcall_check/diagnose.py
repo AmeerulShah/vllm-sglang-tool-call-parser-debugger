@@ -24,9 +24,8 @@ _EXTRA = {"markers": [], "skipped": []}
 def _detect_extra(text):
     import re
     found = set(re.findall(r"<\|[A-Za-z_]+\|>", text))
-    for t in ("<think>", "</think>"):
-        if t in text:
-            found.add(t)
+    if "<think>" in text or "</think>" in text:  # both exist in the vocabulary; reasoning parsers look both up
+        found.update(("<think>", "</think>"))
     _EXTRA["markers"] = sorted(found)
     _EXTRA["skipped"] = sorted(t for t in found if t.startswith("<|"))
 

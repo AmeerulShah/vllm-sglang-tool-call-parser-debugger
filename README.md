@@ -30,6 +30,7 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): toolcall-check-report/vllm-0.34.0-internlm-output.md
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20internlm%20tool%20parser%3A%201%20tool%20call%28s%29%20written%2C%200%20returned%20%28missing%3A%20%60get_weather%60%29%20when%20several%20tokens%20share%20a%20stream%20delta
 ```
 
 ## What it tells you
@@ -86,7 +87,7 @@ Black-box checkers such as toolcall-conformance query a live server. They get wh
 
 | Test | Result |
 |---|---|
-| `--server` against vLLM's real server (scripted model), on 0.20.2, 0.30.0 and 0.34.0 | 30 of 30 runs right. In every run, the replay equals what the server returned or streamed |
+| `--server` against vLLM's real server (scripted model), on 0.20.2, 0.30.0 and 0.34.0 | 39 of 39 runs right, reasoning included. In every run, the replay equals what the server returned or streamed |
 | Real model outputs from 43 GitHub issues, on the reporters' versions | Verdict names the reported problem in 42; the miss feeds single characters that no tokenizer produces |
 | 40 random real user reports | Cause and fix found for 8, verified on the users' own outputs (2 before `--output`); 7 covered but not verifiable; 10 outside what a parser check can see |
 | Reported bugs, replayed exactly | 15 of 15 fail on the affected versions and pass on the versions that fixed them |

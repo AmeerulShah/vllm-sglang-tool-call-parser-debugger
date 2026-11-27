@@ -30,6 +30,7 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/reports/request-0002/vllm-0.34.0-internlm-output.md
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20internlm%20tool%20parser%3A%201%20tool%20call%28s%29%20written%2C%200%20returned%20%28missing%3A%20%60get_weather%60%29%20when%20several%20tokens%20share%20a%20stream%20delta
 
 
 ```

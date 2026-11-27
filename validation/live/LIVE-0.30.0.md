@@ -1,3 +1,7 @@
+# `--server` against vLLM 0.30.0's real server
+
+Same scenarios as LIVE.md.
+
 ### correct call, no streaming
 expected: correct · exit 0
 
@@ -58,6 +62,7 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-hermes-output.md
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20hermes%20tool%20parser%3A%20text%20%27Done.%27%20is%20not%20returned%20as%20content%20%28content%3A%20%27%27%29%20%28without%20streaming%29
 ```
 
 ### vllm#65242: key after arguments, streamed
@@ -82,6 +87,7 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-hermes-output.md
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20hermes%20tool%20parser%3A%20call%200%20%28%60f%60%29%20arguments%20are%20not%20valid%20JSON%3A%20%27%7B%22a%22%3A%201%7D%2C%20%22name%22%3A%20%22f%22%27%20%28streaming%29
 ```
 
 ### vllm#63309: stray <tool_call> in prose, streamed
@@ -106,6 +112,7 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-hermes-output.md
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20hermes%20tool%20parser%3A%20text%20%27The%20literal%20%3Ctool_call%3E%20tag%20opens%20a%20call.%20Done.%27%20is%20not%20returned%20as%20content%20%28content%3A%20%27The%20literal%27%29%20%28streaming%29
 ```
 
 ### vllm#65774: repeated parameter, streamed
@@ -130,6 +137,7 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-qwen3_coder-output.md
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20qwen3_coder%20tool%20parser%3A%20call%200%20%28%60Bash%60%29%20arguments%20are%20not%20valid%20JSON%3A%20%27%7B%22command%22%3A%20%22python3%20-c%20%5C%5C%22print%281%29%5C%5C%22%27%20%28streaming%29
 ```
 
 ### vllm#48347: text and call in one step
@@ -155,6 +163,7 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-internlm-output.md
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20internlm%20tool%20parser%3A%201%20tool%20call%28s%29%20written%2C%200%20returned%20%28missing%3A%20%60get_weather%60%29%20when%20several%20tokens%20share%20a%20stream%20delta
 ```
 
 ### vllm#48020: DeepSeek V3.1, call body and end token in one step
@@ -182,6 +191,7 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-deepseek_v31-output.md
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20deepseek_v31%20tool%20parser%3A%201%20tool%20call%28s%29%20written%2C%200%20returned%20%28missing%3A%20%60get_weather%60%29%20when%20several%20tokens%20share%20a%20stream%20delta
 ```
 
 ### same DeepSeek V3.1 output, 1 token per step
@@ -208,6 +218,78 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-deepseek_v31-output.md
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20deepseek_v31%20tool%20parser%3A%201%20tool%20call%28s%29%20written%2C%200%20returned%20%28missing%3A%20%60get_weather%60%29%20when%20several%20tokens%20share%20a%20stream%20delta
+```
+
+### reasoning: qwen3 + hermes, thinking then a call, 3 tokens per step
+expected: correct · exit 0
+
+```text
+toolcall-check · vllm 0.30.0 · --tool-call-parser hermes · server vllm 0.30.0
+
+  note: parser not given: checking --tool-call-parser hermes, the format this output is in. Pass --parser if your server uses another.
+  note: your server returned reasoning_content but no --reasoning-parser was given: assuming <think>...</think> reasoning (qwen3); pass --reasoning-parser NAME for an exact check
+
+✓ The hermes parser handles this output correctly, with and without streaming, under all 27 delta splits.
+
+  The model wrote:          thinking "The user wants the weather.", get_weather({"city": "Paris"})
+  Your server streamed:     thinking "The user wants the weather.", get_weather({"city": "Paris"})  [matches]
+  Replay, your 13 deltas:   thinking "The user wants the weather.", get_weather({"city": "Paris"})  [matches] (13 of them carried several tokens)
+  Replay, no streaming:     thinking "The user wants the weather.", get_weather({"city": "Paris"})
+
+What to do:
+  • If your client still sees a problem, look at the request (tool_choice, chat template) or the client, not the parser.
+
+Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-hermes-output.md
+```
+
+### reasoning: last thinking token and </think> in one step
+expected: correct · exit 0
+
+```text
+toolcall-check · vllm 0.30.0 · --tool-call-parser hermes · server vllm 0.30.0
+
+  note: parser not given: checking --tool-call-parser hermes, the format this output is in. Pass --parser if your server uses another.
+  note: your server returned reasoning_content but no --reasoning-parser was given: assuming <think>...</think> reasoning (qwen3); pass --reasoning-parser NAME for an exact check
+
+✓ The hermes parser handles this output correctly, with and without streaming, under all 27 delta splits.
+
+  The model wrote:          thinking "The user wants the weather.", get_weather({"city": "Paris"})
+  Your server streamed:     thinking "The user wants the weather.", get_weather({"city": "Paris"})  [matches]
+  Replay, your 5 deltas:    thinking "The user wants the weather.", get_weather({"city": "Paris"})  [matches] (4 of them carried several tokens)
+  Replay, no streaming:     thinking "The user wants the weather.", get_weather({"city": "Paris"})
+
+What to do:
+  • If your client still sees a problem, look at the request (tool_choice, chat template) or the client, not the parser.
+
+Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-hermes-output.md
+```
+
+### vllm#58147: qwen3 + qwen3_coder, quoted markup inside the thinking
+expected: call to a tool not in the request · exit 1
+
+```text
+toolcall-check · vllm 0.30.0 · --tool-call-parser qwen3_coder · server vllm 0.30.0
+
+  note: parser not given: checking --tool-call-parser qwen3_coder, the format this output is in. Pass --parser if your server uses another.
+  note: your server returned reasoning_content but no --reasoning-parser was given: assuming <think>...</think> reasoning (qwen3); pass --reasoning-parser NAME for an exact check
+  note: the output has </think> without <think>: assuming the chat template opens thinking in the prompt
+
+✗ Your server streamed a wrong result, and the qwen3_coder parser causes it: 1 tool call(s) in your output, 2 returned (not written by the model as a call: `function_name`); call 0 is named `function_name`, the model wrote `get_weather`.
+  All splits: Without streaming, the qwen3_coder parser gets this output wrong: 1 tool call(s) in your output, 2 returned (not written by the model as a call: `function_name`); call 0 is named `function_name`, the model wrote `get_weather` (+2 more in the report). With streaming, at any delta size, it gets it wrong too: extra text returned as content: 'Now call it.'.
+
+  The model wrote:          thinking "The format is: <tool_call> <function=fun...", get_weather({"city": "Paris"})
+  Your server streamed:     thinking "The format is:", function_name({"parameter_name": "value"}), get_weather({"city": "Paris"}), text "Now call it."  [wrong]
+  Replay, your 151 deltas:  thinking "The format is:", function_name({"parameter_name": "value"}), get_weather({"city": "Paris"}), text "Now call it."  [wrong]
+  → The replay of your server's own deltas gives the same wrong result: the parser causes it, not the model or the client.
+  Replay, no streaming:     thinking "The format is:", function_name({"parameter_name": "value"}), get_weather({"city": "Paris"})
+  Replay, all 27 splits:    fails in 27/27
+
+What to do:
+  • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
+
+Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-qwen3_coder-output.md
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20qwen3_coder%20tool%20parser%3A%201%20tool%20call%28s%29%20written%2C%202%20returned%20%28not%20written%20by%20the%20model%20as%20a%20call%3A%20%60function_name%60%29%20%28without%20streaming%29
 ```
 
 ### new: DeepSeek V3.1 text end and call start in one step
@@ -235,5 +317,6 @@ What to do:
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
 Full report (ready to attach to an issue): <work>/out/vllm-0.30.0-deepseek_v31-output.md
+Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20deepseek_v31%20tool%20parser%3A%201%20tool%20call%28s%29%20written%2C%200%20returned%20%28missing%3A%20%60get_weather%60%29%20when%20several%20tokens%20share%20a%20stream%20delta
 ```
 
