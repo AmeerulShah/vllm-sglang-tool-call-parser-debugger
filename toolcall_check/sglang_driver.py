@@ -13,6 +13,32 @@ from sglang.srt.entrypoints.openai.protocol import Function, Tool
 from sglang.srt.function_call.function_call_parser import FunctionCallParser
 
 from .faketok import MarkerTokenizer
+
+# Per-run request context, as in vllm_driver: reasoning parser, whether the template put <think> in the
+# prompt (SGLang's template_manager.force_reasoning), and chat_template_kwargs.
+OPTS = {"reasoning_parser": None, "prompt_think": False, "chat_template_kwargs": None}
+REASONING_NAMES = {"qwen3": "qwen3", "glm45": "glm45", "glm47": "glm45", "deepseek_v3": "deepseek-v3"}
+
+
+def set_request_options(**kw):
+    OPTS.update(kw)
+
+
+def supports_reasoning():
+    return True
+
+
+def _reasoner(markers, stream):
+    """serving_chat: ReasoningParser(model_type, stream_reasoning, force_reasoning, request, tokenizer, ...)."""
+    if not OPTS["reasoning_parser"]:
+        return None
+    from sglang.srt.entrypoints.openai.protocol import ChatCompletionRequest
+    from sglang.srt.parser.reasoning_parser import ReasoningParser
+    req = ChatCompletionRequest(model="m", messages=[{"role": "user", "content": "hi"}],
+                                chat_template_kwargs=OPTS["chat_template_kwargs"], stream=stream)
+    return ReasoningParser(model_type=REASONING_NAMES.get(OPTS["reasoning_parser"], OPTS["reasoning_parser"]),
+                           stream_reasoning=stream, force_reasoning=OPTS["prompt_think"], request=req,
+                           tokenizer=MarkerTokenizer(markers), tool_call_parser_active=True)
 from .util import time_limit
 
 # toolcall-check format -> SGLang --tool-call-parser name
@@ -65,22 +91,35 @@ def pieces(markers, text):
 
 def run_nonstream(name, markers, text, tools, reasoning_parser=None):
     p = _parser(name, markers, tools)
+    reasoning = ""
     with time_limit(10):
+        rp = _reasoner(markers, stream=False)
+        if rp is not None:
+            reasoning, text = rp.parse_non_stream(text)
+            reasoning, text = reasoning or "", text or ""
         if p.has_tool_call(text):
             normal, items = p.parse_non_stream(text)
         else:
             normal, items = text, []
-    return {"reasoning": "", "content": normal or "",
+    return {"reasoning": reasoning, "content": normal or "",
             "calls": [{"name": c.name, "arguments": c.parameters} for c in items], "problems": []}
 
 
 def run_stream(name, markers, text, tools, split, reasoning_parser=None):
     p = _parser(name, markers, tools)
     groups = split(pieces(markers, text), set(markers))
-    content, calls, problems = "", {}, []
+    content, calls, problems, reasoning = "", {}, [], ""
+    rp = _reasoner(markers, stream=True)
     with time_limit(20):
         for gi, g in enumerate(groups):
             delta = "".join(g)
+            if rp is not None:  # _process_reasoning_stream, then tool parsing on what is left
+                rtext, delta = rp.parse_stream_chunk(delta)
+                if gi == len(groups) - 1:
+                    er, en = rp.parse_stream_end()
+                    rtext, delta = (rtext or "") + (er or ""), (delta or "") + (en or "")
+                reasoning += rtext or ""
+                delta = delta or ""
             normal, items = p.parse_stream_chunk(delta)
             if gi == len(groups) - 1:
                 end_text, end_items = p.parse_stream_end()
@@ -114,4 +153,4 @@ def run_stream(name, markers, text, tools, split, reasoning_parser=None):
         out.append({"name": c["name"], "arguments": c["arguments"]})
     if out and sorted(calls) != list(range(len(calls))):
         problems.append(f"tool call indexes {sorted(calls)} are not 0..{len(calls) - 1}")
-    return {"reasoning": "", "content": content, "calls": out, "problems": problems, "deltas": len(groups)}
+    return {"reasoning": reasoning, "content": content, "calls": out, "problems": problems, "deltas": len(groups)}

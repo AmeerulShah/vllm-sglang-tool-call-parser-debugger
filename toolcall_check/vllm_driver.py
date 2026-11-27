@@ -29,12 +29,25 @@ from .util import Timeout, time_limit  # noqa: F401
 
 PROMPT_IDS = [0]  # the server passes the rendered prompt ids; parsers read them for reasoning state
 
+# Per-run request context, set by the runner: which reasoning parser, whether the chat template put the
+# think-start token in the prompt, and chat_template_kwargs (e.g. enable_thinking).
+OPTS = {"reasoning_parser": None, "prompt_think": False, "chat_template_kwargs": None}
+
+
+def set_request_options(**kw):
+    OPTS.update(kw)
+
+
+def _prompt_ids(tok):
+    return PROMPT_IDS + ([tok.convert_tokens_to_ids("<think>")] if OPTS["prompt_think"] else [])
+
 
 
 
 def make_request(tools, stream):
+    kw = {"chat_template_kwargs": OPTS["chat_template_kwargs"]} if OPTS["chat_template_kwargs"] else {}
     return ChatCompletionRequest(model="m", messages=[{"role": "user", "content": "hi"}], tools=tools,
-                                 tool_choice="auto", stream=stream)
+                                 tool_choice="auto", stream=stream, **kw)
 
 
 def build(parser_name, markers, reasoning_parser=None):
@@ -106,10 +119,24 @@ def version():
     return getattr(vllm, "__version__", "unknown")
 
 
+def _make_parser(cls, tok, req):
+    """As serving.py's _make_parser: the parser is built with the request's chat_template_kwargs."""
+    kw = {"chat_template_kwargs": OPTS["chat_template_kwargs"] or {}}
+    try:
+        return cls(tok, req.tools, **kw)
+    except TypeError:  # older versions take (tokenizer, tools) only
+        return cls(tok, req.tools)
+
+
+def supports_reasoning():
+    return _SERVER_USES_PARSE
+
+
 def run_nonstream(parser_name, markers, text, tools, reasoning_parser=None):
+    reasoning_parser = reasoning_parser or OPTS["reasoning_parser"]
     tok, cls = build(parser_name, markers, reasoning_parser)
     req = make_request(tools, stream=False)
-    p = cls(tok, req.tools)
+    p = _make_parser(cls, tok, req)
     req = p.adjust_request(req)
     ids = tok.encode(text)
     with time_limit(10):
@@ -124,9 +151,10 @@ def run_nonstream(parser_name, markers, text, tools, reasoning_parser=None):
 
 def run_stream(parser_name, markers, text, tools, split, reasoning_parser=None):
     """Feed the output in deltas chosen by `split`; rebuild the message a client would see."""
+    reasoning_parser = reasoning_parser or OPTS["reasoning_parser"]
     tok, cls = build(parser_name, markers, reasoning_parser)
     req = make_request(tools, stream=True)
-    p = cls(tok, req.tools)
+    p = _make_parser(cls, tok, req)
     req = p.adjust_request(req)
     proc = ChatStreamProcessor(req, p, enable_auto_tools=True, parser_cls=cls) if ChatStreamProcessor else None
     pieces = tok.tokenize_pieces(text)
@@ -139,12 +167,12 @@ def run_stream(parser_name, markers, text, tools, split, reasoning_parser=None):
             delta_text = tok.decode(ids, skip_special_tokens=skip_special)
             fin = "stop" if gi == len(groups) - 1 else None
             if proc is not None:
-                d = proc.step(delta_text, ids, fin, PROMPT_IDS).delta
+                d = proc.step(delta_text, ids, fin, _prompt_ids(tok)).delta
             elif _PARSE_DELTA_HAS_FINISHED:  # 0.2x-0.30: serving.py calls parse_delta(..., finished=)
                 d = p.parse_delta(delta_text=delta_text, delta_token_ids=ids, request=req,
-                                  prompt_token_ids=PROMPT_IDS, finished=fin is not None)
+                                  prompt_token_ids=_prompt_ids(tok), finished=fin is not None)
             else:  # earlier: parse_delta, then the server's own end-of-stream argument flush
-                d = p.parse_delta(delta_text=delta_text, delta_token_ids=ids, request=req, prompt_token_ids=PROMPT_IDS)
+                d = p.parse_delta(delta_text=delta_text, delta_token_ids=ids, request=req, prompt_token_ids=_prompt_ids(tok))
                 if fin:
                     d = _legacy_flush(p, d)
             if d is None:
@@ -153,8 +181,13 @@ def run_stream(parser_name, markers, text, tools, split, reasoning_parser=None):
             reasoning += d.reasoning or ""
             for tc in d.tool_calls or []:
                 while len(calls) <= tc.index:
-                    calls.append({"name": None, "arguments": "", "ids": 0, "names": 0})
+                    calls.append({"name": None, "arguments": "", "ids": 0, "names": 0, "type": False,
+                                  "first": None})
                 c = calls[tc.index]
+                if c["first"] is None:  # what the client sees in the first delta of this call
+                    c["first"] = {"id": bool(tc.id), "type": getattr(tc, "type", None) == "function"}
+                if getattr(tc, "type", None) == "function":
+                    c["type"] = True
                 if tc.id:
                     c["ids"] += 1
                 if tc.function and tc.function.name:
@@ -167,6 +200,12 @@ def run_stream(parser_name, markers, text, tools, split, reasoning_parser=None):
             problems.append(f"call {i}: name sent {c['names']} times")
         if c["ids"] > 1:
             problems.append(f"call {i}: id sent {c['ids']} times")
+        if c["ids"] == 0:
+            problems.append(f"call {i}: no id sent")
+        elif c["first"] and not c["first"]["id"]:
+            problems.append(f"call {i}: id missing from the call's first delta")
+        if not c["type"]:
+            problems.append(f'call {i}: type "function" never sent')
         if c["name"] is None:
             problems.append(f"call {i}: no name")
     return {"reasoning": reasoning, "content": content,

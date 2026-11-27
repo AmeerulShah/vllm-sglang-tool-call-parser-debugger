@@ -48,8 +48,26 @@ def sentence(b):
     return f"{b['kind'].capitalize()} {when}."
 
 
+def advice(b):
+    """What a user can do today, before an upstream fix."""
+    if b["mode"] == "non-streaming":
+        return ("Workaround: stream these requests (`\"stream\": true`) if streaming passes for this case "
+                "in the table; otherwise there is no server-side workaround, so report it upstream.")
+    if b["kind"] == "streaming and non-streaming disagree on text":
+        return "Workaround: use one mode for tool-calling requests, the one whose text handling you want."
+    if b["kind"] == "streaming fields missing":
+        return ("Workaround: `\"stream\": false`, or have the client tolerate a missing `id`/`type` on "
+                "a call's deltas.")
+    if b["trigger"] == "any split":
+        return "Workaround: `\"stream\": false` for tool-calling requests."
+    return ("Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no "
+            "speculative decoding or MTP, no `--async-scheduling`.")
+
+
 def to_markdown(engine, version, parser, bugs, runs, cases_run):
-    lines = [f"# toolcall-check: {engine} {version}, `--tool-call-parser {parser}`", ""]
+    flags = (f"--tool-call-parser {parser}" if "+" not in parser else
+             f"--reasoning-parser {parser.split('+')[0]} --tool-call-parser {parser.split('+')[1]}")
+    lines = [f"# toolcall-check: {engine} {version}, `{flags}`", ""]
     if not bugs:
         lines += [f"**Pass.** {runs} runs over {cases_run} cases, every stream split: every tool call, argument "
                   "and text came back exactly as the model wrote it.", ""]
@@ -61,7 +79,7 @@ def to_markdown(engine, version, parser, bugs, runs, cases_run):
     lines.append("")
     for i, b in enumerate(bugs, 1):
         f = b["example"]
-        lines += [f"## {i}. {sentence(b)}", "",
+        lines += [f"## {i}. {sentence(b)}", "", advice(b), "",
                   f"Minimal reproduction (case `{f.case}`: {f.note}).", "",
                   "Model output:", "```text", f.model_output, "```", ""]
         if f.mode == "streaming" and f.deltas:
@@ -76,5 +94,5 @@ def to_markdown(engine, version, parser, bugs, runs, cases_run):
 
 def to_json(engine, version, parser, bugs, runs, cases_run):
     return {"engine": engine, "version": version, "parser": parser, "runs": runs, "cases": cases_run,
-            "problems": [{"summary": sentence(b), "kind": b["kind"], "mode": b["mode"], "trigger": b["trigger"],
+            "problems": [{"summary": sentence(b), "advice": advice(b), "kind": b["kind"], "mode": b["mode"], "trigger": b["trigger"],
                           "cases": b["cases"], "example": asdict(b["example"])} for b in bugs]}

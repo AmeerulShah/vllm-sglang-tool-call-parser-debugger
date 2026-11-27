@@ -21,6 +21,7 @@ class Case:
     before: str = ""          # content the model writes before the first call
     after: str = ""           # content after the last call (most formats never have it)
     reasoning: str = ""       # thinking text, for reasoning-parser runs
+    thinking: bool | None = None  # reasoning cases: True = thinking on, False = thinking turned off
     note: str = ""
     tags: list[str] = field(default_factory=list)
 
@@ -63,4 +64,21 @@ TOOLS = [
         ("list_files", {}),
         ("toggle", {"on": {"type": "boolean"}, "limit": {"type": ["integer", "null"]}, "ids": {"type": "array"}}),
     ]
+]
+
+
+# Reasoning cases: where thinking ends and the answer and tool calls begin.
+REASONING_CASES = [
+    Case("think-answer", [], before="It is sunny in Paris.", reasoning="The user wants the weather. I know it.",
+         thinking=True, note="thinking, then a plain answer"),
+    Case("think-call", [W], reasoning="I need the weather tool for Paris.", thinking=True,
+         note="thinking, then a tool call"),
+    Case("think-text-call", [W], before="Let me check.", reasoning="Use the weather tool.", thinking=True,
+         note="thinking, a sentence, then a tool call"),
+    Case("think-two-calls", [W, Call("get_time", {"timezone": "Europe/Paris"})],
+         reasoning="Weather first, then the time.", thinking=True, note="thinking, then two calls"),
+    Case("empty-think-call", [W], reasoning="", thinking=True, note="an empty thinking block, then a call"),
+    Case("no-think-call", [W], thinking=False, note="thinking turned off (enable_thinking=false), then a call"),
+    Case("no-think-answer", [], before="It is sunny in Paris.", thinking=False,
+         note="thinking turned off, plain answer"),
 ]

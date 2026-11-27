@@ -184,3 +184,25 @@ SKIPPED = {
     "mistral": ["[TOOL_CALLS]", "[ARGS]"], "mistral_pre_v11": ["[TOOL_CALLS]"],  # control tokens
     "gemma4": None,  # not published per token; treated as special (vLLM's Gemma 4 parser turns skipping off)
 }
+
+
+# Reasoning + tool parser pairs as served: (reasoning parser, tool format, where <think> goes).
+# "output": the model writes <think>…</think>. "prompt": the chat template ends the prompt with <think>,
+# so the output starts inside the thinking and only </think> appears.
+REASONING = {
+    "qwen3+hermes": ("qwen3", "hermes", "output"),            # Qwen3 (original)
+    "qwen3+qwen3_coder": ("qwen3", "qwen3_coder", "prompt"),  # Qwen3.5 / 3-2507 thinking templates
+    "deepseek_v3+deepseek_v31": ("deepseek_v3", "deepseek_v31", "prompt"),  # DeepSeek V3.1 thinking mode
+    "glm45+glm45": ("glm45", "glm45", "output"),
+    "glm47+glm47": ("glm47", "glm47", "output"),
+}
+THINK = ["<think>", "</think>"]
+
+
+def render_reasoning(placement, fmt, case):
+    body = fmt(case)
+    if not case.thinking:
+        return body
+    start = "<think>" if placement == "output" else ""
+    sep = "\n\n" if body else ""
+    return f"{start}{case.reasoning}</think>{sep}{body}"

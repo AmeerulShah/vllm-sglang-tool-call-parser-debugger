@@ -36,6 +36,8 @@ def compare(case, got, reference_content=None):
                             f"{json.dumps(w.args, ensure_ascii=False)}")
         except json.JSONDecodeError:
             errs.append(f"call {i}: arguments are not valid JSON: {g['arguments']!r}")
+    if case.thinking is not None and _norm(got.get("reasoning")) != _norm(case.reasoning if case.thinking else ""):
+        errs.append(f"reasoning {got.get('reasoning')!r}, expected {(case.reasoning if case.thinking else '')!r}")
     expected = case.before if reference_content is None else reference_content
     if reference_content is None and case.after:
         expected = case.before + " " + case.after
@@ -54,15 +56,21 @@ def kind(errs):
         return "arguments not valid JSON"
     if "arguments" in e or "name '" in e:
         return "wrong arguments or name"
+    if "no id" in e or "id missing" in e or 'type "function"' in e:
+        return "streaming fields missing"
     if "sent" in e:
         return "name or id repeated"
+    if "reasoning" in e and "content" in e:
+        return "thinking and answer mixed up"
+    if "reasoning" in e:
+        return "thinking lost or changed"
     if "content" in e:
         return "text lost or changed"
     return "other"
 
 
 SEVERITY = ["crash or hang", "tool call dropped or extra", "arguments not valid JSON", "wrong arguments or name",
-            "name or id repeated", "text lost or changed", "streaming and non-streaming disagree on text", "other"]
+            "name or id repeated", "streaming fields missing", "thinking and answer mixed up", "thinking lost or changed", "text lost or changed", "streaming and non-streaming disagree on text", "other"]
 
 
 @dataclass
@@ -99,9 +107,11 @@ def configure(fmt_name):
     faketok.set_skipped(SKIPPED[fmt_name] if fmt_name in SKIPPED else [])
 
 
-def check_parser(engine, fmt_name, cases=CASES, strategies=STRATEGIES, tools=TOOLS, do_minimize=True):
+def check_parser(engine, fmt_name, cases=CASES, strategies=STRATEGIES, tools=TOOLS, do_minimize=True,
+                 render=None, extra_markers=(), label=None):
     """`engine` provides run_nonstream(parser, markers, text, tools) and run_stream(..., split)."""
     fmt, markers = FORMATS[fmt_name]
+    markers = list(markers) + [m for m in extra_markers if m not in markers]
     parser = engine.parser_name(fmt_name)
     configure(fmt_name)
     cannot = CANNOT.get(fmt_name, ())
@@ -109,7 +119,7 @@ def check_parser(engine, fmt_name, cases=CASES, strategies=STRATEGIES, tools=TOO
     for case in cases:
         if case.calls and ((case.before and "text-before" in cannot) or (case.after and "text-after" in cannot)):
             continue
-        text = fmt(case) + ("\n" + case.after if case.after else "")
+        text = (render(case) if render else fmt(case)) + ("\n" + case.after if case.after else "")
         ns, crash = _safe(engine.run_nonstream, parser, markers, text, tools)
         runs += 1
         ref = None
@@ -124,7 +134,7 @@ def check_parser(engine, fmt_name, cases=CASES, strategies=STRATEGIES, tools=TOO
         else:
             ns_errs = compare(case, ns)
         if ns_errs:
-            failures.append(Failure(parser, case.id, case.note, kind(ns_errs), "non-streaming", [], 1, text, ns_errs))
+            failures.append(Failure(label or parser, case.id, case.note, kind(ns_errs), "non-streaming", [], 1, text, ns_errs))
 
         by_kind = {}  # one finding per distinct failure kind, each with its own minimal split
         for s in strategies:
@@ -135,7 +145,7 @@ def check_parser(engine, fmt_name, cases=CASES, strategies=STRATEGIES, tools=TOO
                 k = _kind(case, errs, ref)
                 by_kind.setdefault(k, [s, errs, []])[2].append(s.__name__)
         for k, (s, errs, bad) in by_kind.items():
-            f = Failure(parser, case.id, case.note, k, "streaming", bad, len(strategies), text, errs,
+            f = Failure(label or parser, case.id, case.note, k, "streaming", bad, len(strategies), text, errs,
                         one_token_ok="one_token" not in bad)
             if do_minimize and f.one_token_ok:
                 groups = s(engine.pieces(markers, text), set(markers))
@@ -159,3 +169,23 @@ def _kind(case, errs, ref):
     if k == "text lost or changed" and case.after and ref is not None:
         return "streaming and non-streaming disagree on text"
     return k
+
+
+def check_reasoning(engine, combo, cases=None, **kw):
+    """A reasoning parser served together with a tool parser."""
+    from .cases import REASONING_CASES
+    from .formats import REASONING, THINK, render_reasoning
+    rp, fmt_name, placement = REASONING[combo]
+    fmt = FORMATS[fmt_name][0]
+    fails, runs = [], 0
+    for case in cases or REASONING_CASES:
+        engine.set_request_options(reasoning_parser=rp, prompt_think=bool(case.thinking) and placement == "prompt",
+                                   chat_template_kwargs={"enable_thinking": bool(case.thinking)})
+        try:
+            f, r = check_parser(engine, fmt_name, cases=[case], render=lambda c: render_reasoning(placement, fmt, c),
+                                extra_markers=THINK, label=combo, **kw)
+        finally:
+            engine.set_request_options(reasoning_parser=None, prompt_think=False, chat_template_kwargs=None)
+        fails += f
+        runs += r
+    return fails, runs

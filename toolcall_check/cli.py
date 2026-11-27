@@ -13,7 +13,8 @@ import sys
 from .cases import CASES
 from .formats import FORMATS
 from .report import group, sentence, to_json, to_markdown
-from .runner import check_parser
+from .formats import REASONING
+from .runner import check_parser, check_reasoning
 
 
 def _engine(name):
@@ -30,7 +31,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="toolcall-check", description=__doc__.splitlines()[0])
     ap.add_argument("--engine", default="vllm", choices=["vllm", "sglang"])
     ap.add_argument("--parser", help="tool-call parser name as passed to the engine; see --list")
-    ap.add_argument("--all", action="store_true", help="check every supported parser")
+    ap.add_argument("--all", action="store_true", help="check every supported parser and reasoning pair")
+    ap.add_argument("--reasoning", metavar="PAIR", help="check a reasoning + tool parser pair, e.g. qwen3+hermes")
     ap.add_argument("--list", action="store_true", help="list supported parsers")
     ap.add_argument("--out", default="toolcall-check-report", help="directory for reports (markdown + json)")
     ap.add_argument("--output", metavar="FILE", help="check one real model output (raw text, special tokens kept)")
@@ -40,12 +42,17 @@ def main(argv=None):
 
     engine = _engine(a.engine)
     supported = [p for p in FORMATS if engine.supports(p)]
+    pairs = [c for c in REASONING if engine.supports(REASONING[c][1]) and engine.supports_reasoning()]
     if a.list:
-        print("\n".join(supported))
+        print("tool parsers:    " + " ".join(supported))
+        print("reasoning pairs: " + " ".join(pairs))
         return 0
-    parsers = supported if a.all else [a.parser] if a.parser else None
-    if not parsers:
-        ap.error("give --parser NAME or --all")
+    if a.reasoning and a.reasoning not in pairs:
+        sys.exit(f"reasoning pair {a.reasoning!r} not supported here; see --list")
+    parsers = supported if a.all else [a.parser] if a.parser else []
+    todo_pairs = pairs if a.all else [a.reasoning] if a.reasoning else []
+    if not parsers and not todo_pairs:
+        ap.error("give --parser NAME, --reasoning PAIR, --output FILE --parser NAME, or --all")
     for p in parsers:
         if p not in supported:
             sys.exit(f"parser {p!r} not supported for {a.engine}; see --list")
@@ -71,11 +78,14 @@ def main(argv=None):
         return 0 if "handles this output correctly" in r["verdict"] else 1
     os.makedirs(a.out, exist_ok=True)
     summary, worst = [], 0
-    for p in parsers:
-        fails, runs = check_parser(engine, p)
-        _, markers = FORMATS[p]
+    from .cases import REASONING_CASES
+    from .formats import THINK
+    jobs = [(p, lambda p=p: check_parser(engine, p), FORMATS[p][1], len(CASES)) for p in parsers] + \
+           [(c, lambda c=c: check_reasoning(engine, c), list(FORMATS[REASONING[c][1]][1]) + THINK,
+             len(REASONING_CASES)) for c in todo_pairs]
+    for p, job, markers, n_cases in jobs:
+        fails, runs = job()
         bugs = group(fails, markers)
-        n_cases = sum(1 for c in CASES)
         base = os.path.join(a.out, f"{a.engine}-{version}-{p}")
         with open(base + ".md", "w") as fh:
             fh.write(to_markdown(a.engine, version, p, bugs, runs, n_cases))
@@ -87,9 +97,9 @@ def main(argv=None):
             print(to_markdown(a.engine, version, p, bugs, runs, n_cases))
     if a.all and not a.quiet:
         print(f"{a.engine} {version}\n")
-        print(f"{'parser':18s} {'result':8s} problems")
+        print(f"{'parser':26s} {'result':8s} problems")
         for p, runs, bugs in summary:
-            print(f"{p:18s} {'pass' if not bugs else 'FAIL':8s} " + ("; ".join(sentence(b)[:90] for b in bugs[:3]) +
+            print(f"{p:26s} {'pass' if not bugs else 'FAIL':8s} " + ("; ".join(sentence(b)[:90] for b in bugs[:3]) +
                                                                   (f" (+{len(bugs) - 3} more)" if len(bugs) > 3 else "")))
     print(f"\nReports: {os.path.abspath(a.out)}", file=sys.stderr)
     return 1 if worst else 0
