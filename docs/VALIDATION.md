@@ -15,7 +15,7 @@ Three tests, all reproducible with the commands at the end. The raw output is in
 | [vllm#48020](https://github.com/vllm-project/vllm/issues/48020) | DeepSeek V3.1: start and end tokens in one delta, call dropped | reproduces | reproduces | reproduces |
 | [vllm#48342](https://github.com/vllm-project/vllm/issues/48342) | DeepSeek V3: argument tail shares the end token's delta, gives `{"code": 1` | reproduces | reproduces | reproduces |
 | [vllm#48975](https://github.com/vllm-project/vllm/issues/48975) | Mistral v11: text after the call lands inside the arguments | reproduces | fixed | fixed |
-| [vllm#48318](https://github.com/vllm-project/vllm/issues/48318) | Mistral v11: content plus two calls in one delta | reproduces (crash) | fixed | fixed |
+| [vllm#48318](https://github.com/vllm-project/vllm/issues/48318) | Mistral v11: content plus two calls in one delta | fails differently: the server crashes before the calls can merge | fixed | fixed |
 | [vllm#47906](https://github.com/vllm-project/vllm/issues/47906) | Gemma 4: bare numbers and booleans returned as strings ("since v0.24.0") | correct (pre-0.24) | reproduces | reproduces |
 
 | Issue | Reported problem | SGLang 0.5.23 | Tracker |
@@ -42,7 +42,7 @@ Three tests, all reproducible with the commands at the end. The raw output is in
 | vllm#48020 | all three | DeepSeek: tool call dropped, trigger `<｜tool▁sep｜>…<｜tool▁call▁end｜>` |
 | vllm#48342 | all three | DeepSeek: arguments not valid JSON, trigger `…<｜tool▁call▁end｜>` |
 | vllm#48975 | 0.20.2 | Mistral: arguments not valid JSON without streaming (text after the call) |
-| vllm#48318 | 0.20.2 | Mistral: crash while streaming |
+| vllm#48318 | 0.20.2 | Mistral: crash while streaming (as in the replay) |
 | vllm#47906 | 0.30.0, 0.34.0; not 0.20.2 | Gemma 4: nested `true`/`5`/`30` returned as strings |
 | sglang#27910 | 0.5.23 | pythonic: case `negative-and-float` returns no call |
 | sglang#41316 | 0.5.23 | Gemma 4: `null` returned as `"null"` |
