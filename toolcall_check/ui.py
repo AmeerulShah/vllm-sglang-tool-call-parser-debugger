@@ -13,7 +13,7 @@ def _color(code):
     return (lambda s: f"\033[{code}m{s}\033[0m") if on else (lambda s: s)
 
 
-RED, GREEN, BOLD, DIM = _color("31;1"), _color("32;1"), _color("1"), _color("2")
+RED, GREEN, YELLOW, BOLD, DIM = _color("31;1"), _color("32;1"), _color("33;1"), _color("1"), _color("2")
 
 
 def resolve_parser(engine, name, text=None):
@@ -55,6 +55,10 @@ def detect_format(engine, text):
         s = n * 100 + sum(text.count(m) for m in FORMATS[f][1] if len(m) > 2)
         if n and s > score:
             best, score = f, s
+    if best is None:  # no call anywhere: go by the format whose markers appear (e.g. a stray <tool_call> in prose)
+        counts = {f: sum(text.count(m) for m in FORMATS[f][1] if len(m) > 2) for f in FORMATS if engine.supports(f)}
+        top = max(counts.values(), default=0)
+        best = next((f for f, c in counts.items() if c == top), None) if top else None
     return best
 
 
@@ -77,8 +81,8 @@ def calls_line(calls, content=None):
     return ", ".join(parts) or "nothing (no call, no text)"
 
 
-def _mark(diff):
-    return GREEN("matches") if not diff else RED("wrong: " + "; ".join(diff[:2]))
+def _mark(diff, short=False):
+    return GREEN("matches") if not diff else RED("wrong" if short else "wrong: " + "; ".join(diff[:2]))
 
 
 def summary(r, *, engine_name, version, server=None, server_got=None, server_diff=None, notes=(), report=None,
@@ -91,33 +95,55 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
     L += [DIM(f"  note: {n}") for n in notes]
     if notes:
         L.append("")
-    L.append((GREEN("✓ ") if ok else RED("✗ ")) + BOLD(r["verdict"]))
+    # The server got this response right, but the output breaks under other delta splits: a risk, not this symptom.
+    latent = (not ok and stream_got is not None and not stream_diff and exact is not None and not exact["diff"]
+              and not r.get("non_streaming_vs_output") and r.get("streaming"))
+    confirmed = (stream_got is not None and stream_diff and exact is not None and exact["diff"]
+                 and not compare_results(exact["got"], stream_got))
+    if confirmed:
+        L.append(RED("✗ ") + BOLD(f"Your server streamed a wrong result, and the {r['parser']} parser causes it: "
+                                  + "; ".join(exact["diff"][:2]) + "."))
+        L.append("  " + DIM("All splits: " + r["verdict"]))
+    elif latent:
+        L.append(YELLOW("! ") + BOLD("Your server streamed this response correctly: its deltas did not trigger a "
+                                     "parser bug. But the same output breaks under other delta splits:"))
+        L.append("  " + r["verdict"])
+    else:
+        L.append((GREEN("✓ ") if ok else RED("✗ ")) + BOLD(r["verdict"]))
     L.append("")
     exp = r.get("expected")
+    ns = r.get("non_streaming") or {}
+
+    def row(label, res, mark=""):
+        L.append(f"  {label:<26}{calls_line(res.get('calls'), res.get('content'))}" + (f"  [{mark}]" if mark else ""))
+
     if exp:
-        L.append(f"  {'The model wrote:':<26}{calls_line(exp['calls'], exp.get('content'))}")
-    if server_got is not None:
-        L.append(f"  {'Your server returned:':<26}{calls_line(server_got['calls'], server_got.get('content'))}  "
-                 f"[{_mark(server_diff)}]")
+        row("The model wrote:", exp)
+    if server_got is not None:  # non-streaming: what the server returned, then the replay of the same path
+        row("Your server returned:", server_got, _mark(server_diff))
+        row("Replay, no streaming:", ns)
+        if server_diff and not compare_results(ns, server_got):
+            L.append("  → The replay gives the same wrong result: the parser causes it, not the model or the client.")
+        elif server_diff:
+            L.append("  → The replay differs from what your server returned: check that this engine version matches "
+                     "the server's.")
     if stream_got is not None:
-        L.append(f"  {'Your server streamed:':<26}{calls_line(stream_got['calls'], stream_got.get('content'))}  "
-                 f"[{_mark(stream_diff)}]")
+        row("Your server streamed:", stream_got, _mark(stream_diff, short=bool(confirmed)))
     if exact is not None:
         n, m = len(exact["deltas"]), exact.get("multi_token_deltas", 0)
-        same = stream_got is not None and not compare_results(exact["got"], stream_got)
-        L.append(f"  {f'Replay, your {n} deltas:':<26}{calls_line(exact['got'].get('calls'), exact['got'].get('content'))}  "
-                 f"[{_mark(exact['diff'])}]" + (f" ({m} carried several tokens)" if m else ""))
-        if same and stream_diff:
-            L.append("  " + BOLD("→ The replay of your server's own deltas gives the same wrong result: "
-                                 "the parser causes it, not the model or the client."))
+        row(f"Replay, your {n} deltas:", exact["got"], _mark(exact["diff"], short=bool(confirmed))
+            + (f" ({m} carried several tokens)" if m else ""))
+        if stream_diff and not compare_results(exact["got"], stream_got):
+            L.append("  → The replay of your server's own deltas gives the same wrong result: the parser causes it, "
+                     "not the model or the client.")
         elif stream_diff and not exact["diff"]:
             L.append("  → The replay of your server's deltas is correct, so the parser code checked here does not "
                      "explain what your server streamed: check that this engine version matches the server's.")
-    ns = r.get("non_streaming") or {}
-    L.append(f"  {'Replay, no streaming:':<26}{calls_line(ns.get('calls'), ns.get('content'))}")
-    for s in r.get("streaming", [])[:2]:
-        trig = (" · trigger: " + " + ".join(f"`{x}`" for x in s["shared"][:3])) if s["shared"] else ""
-        L.append(f"  {'Replay, streaming:':<26}fails in {len(s['splits_failed'])}/{s['splits_total']} delta splits{trig}")
+    if server_got is None:
+        row("Replay, no streaming:", ns)
+    for s_ in r.get("streaming", [])[:2]:
+        trig = (" · trigger: " + " + ".join(f"`{x}`" for x in s_["shared"][:3])) if s_["shared"] else ""
+        L.append(f"  {'Replay, all 27 splits:':<26}fails in {len(s_['splits_failed'])}/{s_['splits_total']}{trig}")
     if r.get("advice"):
         L += ["", BOLD("What to do:")] + [f"  • {a}" for a in r["advice"]]
     if report:
