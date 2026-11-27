@@ -9,6 +9,8 @@
 
 ## 1. Tool call dropped or extra whenever it streams, even one token at a time.
 
+Workaround: `"stream": false` for tool-calling requests.
+
 Minimal reproduction (case `single`: one call, nothing else).
 
 Model output:
@@ -28,6 +30,8 @@ What the client gets wrong:
 Splits that fail: 27 of 27 (including one token per delta).
 
 ## 2. Text lost or changed whenever it streams, even one token at a time.
+
+Workaround: `"stream": false` for tool-calling requests.
 
 Minimal reproduction (case `no-call`: plain answer, no call).
 

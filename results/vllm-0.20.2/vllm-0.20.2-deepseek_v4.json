@@ -1,0 +1,141 @@
+{
+ "engine": "vllm",
+ "version": "0.20.2",
+ "parser": "deepseek_v4",
+ "runs": 336,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…",
+   "cases": [
+    "two-calls",
+    "three-calls-text"
+   ],
+   "example": {
+    "parser": "deepseek_v4",
+    "case": "two-calls",
+    "note": "both calls must come back, in order",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<｜DSML｜tool_calls>\n<｜DSML｜invoke name=\"get_weather\">\n<｜DSML｜parameter name=\"city\" string=\"true\">Paris</｜DSML｜parameter>\n<｜DSML｜parameter name=\"unit\" string=\"true\">celsius</｜DSML｜parameter>\n</｜DSML｜invoke>\n<｜DSML｜invoke name=\"get_time\">\n<｜DSML｜parameter name=\"timezone\" string=\"true\">Europe/Paris</｜DSML｜parameter>\n</｜DSML｜invoke>\n</｜DSML｜tool_calls>",
+    "errors": [
+     "call 0: no id sent",
+     "call 0: type \"function\" never sent",
+     "call 0: no name",
+     "call 0: name None, expected 'get_weather'",
+     "call 0: arguments {} != expected {\"city\": \"Paris\", \"unit\": \"celsius\"}"
+    ],
+    "deltas": [
+     "<｜",
+     "DSML",
+     "｜",
+     "tool",
+     "_calls",
+     ">\n",
+     "<｜",
+     "DSML",
+     "｜",
+     "invoke",
+     " name",
+     "=\"",
+     "get",
+     "_weather",
+     "\">\n",
+     "<｜",
+     "DSML",
+     "｜",
+     "parameter",
+     " name",
+     "=\"",
+     "city",
+     "\"",
+     " string",
+     "=\"",
+     "true",
+     "\">",
+     "Paris",
+     "</｜",
+     "DSML",
+     "｜",
+     "parameter",
+     ">\n",
+     "<｜",
+     "DSML",
+     "｜",
+     "parameter",
+     " name",
+     "=\"",
+     "unit",
+     "\"",
+     " string",
+     "=\"",
+     "true",
+     "\">",
+     "celsius",
+     "</｜",
+     "DSML",
+     "｜",
+     "parameter",
+     ">\n",
+     "</｜",
+     "DSML",
+     "｜",
+     "invoke",
+     ">\n<｜DSML｜invoke name=\"get_time\">\n<｜DSML｜parameter name=\"timezone\" string=\"true\">Europe/Paris</｜DSML｜parameter>\n</｜DSML｜invoke>\n</｜DSML｜tool_calls>"
+    ],
+    "shared": [
+     ">\n<｜DSML｜invoke name=\"get_time\">\n<｜DSML｜parameter name=\"timezone\" string=\"true\">Europe/Paris</｜DSML｜parameter>\n</｜DSML｜invoke>\n</｜DSML｜tool_calls>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Text lost or changed when the server sends `…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "text lost or changed",
+   "mode": "streaming",
+   "trigger": "…",
+   "cases": [
+    "text-before",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "deepseek_v4",
+    "case": "text-before",
+    "note": "text before the call must stay in content",
+    "kind": "text lost or changed",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "Let me check the weather for you.<｜DSML｜tool_calls>\n<｜DSML｜invoke name=\"get_weather\">\n<｜DSML｜parameter name=\"city\" string=\"true\">Paris</｜DSML｜parameter>\n<｜DSML｜parameter name=\"unit\" string=\"true\">celsius</｜DSML｜parameter>\n</｜DSML｜invoke>\n</｜DSML｜tool_calls>",
+    "errors": [
+     "content 'Let me check the weather for you', expected 'Let me check the weather for you.'"
+    ],
+    "deltas": [
+     "Let",
+     " me",
+     " check",
+     " the",
+     " weather",
+     " for",
+     " you",
+     ".<｜DSML｜tool_calls>\n<｜DSML｜invoke name=\"get_weather\">\n<｜DSML｜parameter name=\"city\" string=\"true\">Paris</｜DSML｜parameter>\n<｜DSML｜parameter name=\"unit\" string=\"true\">celsius</｜DSML｜parameter>\n</｜DSML｜invoke>\n</｜DSML｜tool_calls>"
+    ],
+    "shared": [
+     ".<｜DSML｜tool_calls>\n<｜DSML｜invoke name=\"get_weather\">\n<｜DSML｜parameter name=\"city\" string=\"true\">Paris</｜DSML｜parameter>\n<｜DSML｜parameter name=\"unit\" string=\"true\">celsius</｜DSML｜parameter>\n</｜DSML｜invoke>\n</｜DSML｜tool_calls>"
+    ],
+    "one_token_ok": true
+   }
+  }
+ ]
+}

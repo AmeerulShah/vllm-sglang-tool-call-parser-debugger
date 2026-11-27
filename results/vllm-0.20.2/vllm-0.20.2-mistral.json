@@ -7,6 +7,7 @@
  "problems": [
   {
    "summary": "Crash or hang whenever it streams, even one token at a time.",
+   "advice": "Workaround: `\"stream\": false` for tool-calling requests.",
    "kind": "crash or hang",
    "mode": "streaming",
    "trigger": "any split",
@@ -61,7 +62,7 @@
     "splits_total": 27,
     "model_output": "[TOOL_CALLS]get_weather[ARGS]{\"city\": \"Paris\", \"unit\": \"celsius\"}",
     "errors": [
-     "crash: IndexError: list index out of range at vllm_driver.py:76"
+     "crash: IndexError: list index out of range at vllm_driver.py:89"
     ],
     "deltas": [],
     "shared": [],
@@ -70,6 +71,7 @@
   },
   {
    "summary": "Arguments not valid json without streaming.",
+   "advice": "Workaround: stream these requests (`\"stream\": true`) if streaming passes for this case in the table; otherwise there is no server-side workaround, so report it upstream.",
    "kind": "arguments not valid JSON",
    "mode": "non-streaming",
    "trigger": "",

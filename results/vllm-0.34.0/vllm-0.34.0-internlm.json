@@ -1,0 +1,49 @@
+{
+ "engine": "vllm",
+ "version": "0.34.0",
+ "parser": "internlm",
+ "runs": 280,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `…<|action_start|><|plugin|>…<|action_end|>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…<|action_start|><|plugin|>…<|action_end|>",
+   "cases": [
+    "text-before",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "internlm",
+    "case": "text-before",
+    "note": "text before the call must stay in content",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "Let me check the weather for you.<|action_start|><|plugin|>{\"name\": \"get_weather\", \"parameters\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}<|action_end|>",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [
+     "Let",
+     " me",
+     " check",
+     " the",
+     " weather",
+     " for",
+     " you",
+     ".<|action_start|><|plugin|>{\"name\": \"get_weather\", \"parameters\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}<|action_end|>"
+    ],
+    "shared": [
+     ".<|action_start|><|plugin|>{\"name\": \"get_weather\", \"parameters\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}<|action_end|>"
+    ],
+    "one_token_ok": true
+   }
+  }
+ ]
+}

@@ -9,6 +9,8 @@
 
 ## 1. Crash or hang whenever it streams, even one token at a time.
 
+Workaround: `"stream": false` for tool-calling requests.
+
 Minimal reproduction (case `single`: one call, nothing else).
 
 Model output:
@@ -18,11 +20,13 @@ Model output:
 
 What the client gets wrong:
 
-- crash: IndexError: list index out of range at vllm_driver.py:76
+- crash: IndexError: list index out of range at vllm_driver.py:89
 
 Splits that fail: 27 of 27 (including one token per delta).
 
 ## 2. Arguments not valid json without streaming.
+
+Workaround: stream these requests (`"stream": true`) if streaming passes for this case in the table; otherwise there is no server-side workaround, so report it upstream.
 
 Minimal reproduction (case `text-after`: text after the call must stay in content, not leak into arguments).
 

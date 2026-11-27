@@ -8,6 +8,8 @@
 
 ## 1. Streaming and non-streaming disagree on text whenever it streams, even one token at a time.
 
+Workaround: use one mode for tool-calling requests, the one whose text handling you want.
+
 Minimal reproduction (case `text-after`: text after the call must stay in content, not leak into arguments).
 
 Model output:

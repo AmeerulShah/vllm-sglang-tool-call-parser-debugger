@@ -7,6 +7,7 @@
  "problems": [
   {
    "summary": "Tool call dropped or extra when the server sends `…[TOOL_CALLS]…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
    "kind": "tool call dropped or extra",
    "mode": "streaming",
    "trigger": "…[TOOL_CALLS]…",
@@ -46,6 +47,7 @@
   },
   {
    "summary": "Tool call dropped or extra whenever it streams, even one token at a time.",
+   "advice": "Workaround: `\"stream\": false` for tool-calling requests.",
    "kind": "tool call dropped or extra",
    "mode": "streaming",
    "trigger": "any split",
@@ -101,6 +103,7 @@
   },
   {
    "summary": "Wrong arguments or name when the server sends `…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
    "kind": "wrong arguments or name",
    "mode": "streaming",
    "trigger": "…",

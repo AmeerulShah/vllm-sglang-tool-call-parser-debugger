@@ -1,0 +1,8 @@
+{
+ "engine": "sglang",
+ "version": "0.5.23",
+ "parser": "qwen3+qwen3_coder",
+ "runs": 196,
+ "cases": 7,
+ "problems": []
+}

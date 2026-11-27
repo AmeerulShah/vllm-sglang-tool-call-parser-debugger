@@ -9,6 +9,8 @@
 
 ## 1. Tool call dropped or extra when the server sends `…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).
 
+Workaround: `"stream": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
+
 Minimal reproduction (case `two-calls`: both calls must come back, in order).
 
 Model output:
@@ -52,6 +54,8 @@ What the client gets wrong:
 Splits that fail: 1 of 27.
 
 ## 2. Wrong arguments or name when the server sends `…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).
+
+Workaround: `"stream": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
 
 Minimal reproduction (case `single`: one call, nothing else).
 

@@ -8,6 +8,8 @@
 
 ## 1. Arguments not valid json whenever it streams, even one token at a time.
 
+Workaround: `"stream": false` for tool-calling requests.
+
 Minimal reproduction (case `text-after`: text after the call must stay in content, not leak into arguments).
 
 Model output:

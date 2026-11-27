@@ -1,0 +1,364 @@
+{
+ "engine": "vllm",
+ "version": "0.20.2",
+ "parser": "jamba",
+ "runs": 336,
+ "cases": 12,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `…</tool_calls>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…</tool_calls>",
+   "cases": [
+    "single",
+    "text-before",
+    "two-calls",
+    "three-calls-text",
+    "nested-args",
+    "negative-and-float",
+    "unicode-quotes",
+    "empty-args",
+    "bool-null",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "jamba",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_calls>[{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]</tool_calls>",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [
+     "<tool_calls>",
+     "[",
+     "{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]</tool_calls>"
+    ],
+    "shared": [
+     "{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]</tool_calls>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Tool call dropped or extra when the server sends `…</tool_calls>…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…</tool_calls>…",
+   "cases": [
+    "text-after"
+   ],
+   "example": {
+    "parser": "jamba",
+    "case": "text-after",
+    "note": "text after the call must stay in content, not leak into arguments",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_calls>[{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]</tool_calls>\nI will report back once it returns.",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [
+     "<tool_calls>",
+     "[",
+     "{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]</tool_calls>\nI will report back once it returns."
+    ],
+    "shared": [
+     "{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]</tool_calls>\nI will report back once it returns."
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Arguments not valid json when the server sends `…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "arguments not valid JSON",
+   "mode": "streaming",
+   "trigger": "…",
+   "cases": [
+    "single",
+    "text-before",
+    "text-after",
+    "two-calls",
+    "three-calls-text",
+    "unicode-quotes",
+    "bool-null",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "jamba",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "arguments not valid JSON",
+    "mode": "streaming",
+    "splits_failed": [
+     "every_5",
+     "random_0",
+     "random_9",
+     "random_11"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_calls>[{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]</tool_calls>",
+    "errors": [
+     "call 0: arguments are not valid JSON: '{\"city\": \"Paris\"\", \"unit\": \"celsius{\"city\": \"Paris\", \"unit\": \"celsius\"}'"
+    ],
+    "deltas": [
+     "<tool_calls>",
+     "[",
+     "{",
+     "\"",
+     "name",
+     "\"",
+     ":",
+     " \"",
+     "get",
+     "_",
+     "weather",
+     "\"",
+     ",",
+     " \"",
+     "arguments",
+     "\"",
+     ":",
+     " {",
+     "\"",
+     "city",
+     "\"",
+     ":",
+     " \"Paris\"",
+     ",",
+     " \"",
+     "unit",
+     "\"",
+     ":",
+     " \"",
+     "celsius",
+     "\"",
+     "}",
+     "}",
+     "]",
+     "</tool_calls>"
+    ],
+    "shared": [
+     " \"Paris\""
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Arguments not valid json whenever it streams, even one token at a time.",
+   "advice": "Workaround: `\"stream\": false` for tool-calling requests.",
+   "kind": "arguments not valid JSON",
+   "mode": "streaming",
+   "trigger": "any split",
+   "cases": [
+    "nested-args",
+    "negative-and-float"
+   ],
+   "example": {
+    "parser": "jamba",
+    "case": "nested-args",
+    "note": "nested objects and arrays",
+    "kind": "arguments not valid JSON",
+    "mode": "streaming",
+    "splits_failed": [
+     "one_token",
+     "every_2",
+     "every_3",
+     "every_5",
+     "marker_with_neighbors",
+     "markers_together",
+     "random_0",
+     "random_1",
+     "random_2",
+     "random_3",
+     "random_4",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_9",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_13",
+     "random_14",
+     "random_15",
+     "random_16",
+     "random_17",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_calls>[{\"name\": \"create_event\", \"arguments\": {\"title\": \"Sync\", \"attendees\": [{\"name\": \"Ana\", \"email\": \"ana@x.io\"}], \"options\": {\"remind\": true, \"minutes\": [5, 30]}}}]</tool_calls>",
+    "errors": [
+     "call 0: arguments are not valid JSON: '{\"title\": \"Sync, \"attendees\": []{}\"name\": \"\"Ana\", \"email\": \"ana@x.io, \"options\": {}\"remind\": true, \"minutes\": []5, 30{\"title\": \"Sync\", \"attendees\": [{\"name\": \"Ana\", \"email\": \"ana@x.io\"}], \"options\": {\"remind\": true, \"minutes\": [5, 30]}}'"
+    ],
+    "deltas": [],
+    "shared": [],
+    "one_token_ok": false
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "…",
+   "cases": [
+    "single",
+    "text-before",
+    "text-after",
+    "negative-and-float",
+    "bool-null"
+   ],
+   "example": {
+    "parser": "jamba",
+    "case": "single",
+    "note": "one call, nothing else",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "random_5",
+     "random_15"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_calls>[{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]</tool_calls>",
+    "errors": [
+     "call 0: arguments {} != expected {\"city\": \"Paris\", \"unit\": \"celsius\"}"
+    ],
+    "deltas": [
+     "<tool_calls>",
+     "[",
+     "{",
+     "\"",
+     "name",
+     "\"",
+     ":",
+     " \"",
+     "get",
+     "_",
+     "weather",
+     "\"",
+     ",",
+     " \"",
+     "arguments",
+     "\"",
+     ":",
+     " {\"city\": \"",
+     "Paris\", \"unit\"",
+     ": \"celsius\"}}",
+     "]",
+     "</tool_calls>"
+    ],
+    "shared": [
+     " {\"city\": \"",
+     "Paris\", \"unit\"",
+     ": \"celsius\"}}"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Text lost or changed when the server sends `…<tool_calls>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "text lost or changed",
+   "mode": "streaming",
+   "trigger": "…<tool_calls>",
+   "cases": [
+    "text-before",
+    "three-calls-text",
+    "json-looking-text"
+   ],
+   "example": {
+    "parser": "jamba",
+    "case": "text-before",
+    "note": "text before the call must stay in content",
+    "kind": "text lost or changed",
+    "mode": "streaming",
+    "splits_failed": [
+     "every_5",
+     "markers_together",
+     "random_3",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_11",
+     "random_14",
+     "random_16",
+     "random_17",
+     "random_18",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "Let me check the weather for you.<tool_calls>[{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]</tool_calls>",
+    "errors": [
+     "content 'Let me check the weather for you', expected 'Let me check the weather for you.'"
+    ],
+    "deltas": [
+     "Let",
+     " me",
+     " check",
+     " the",
+     " weather",
+     " for",
+     " you",
+     ".<tool_calls>",
+     "[",
+     "{",
+     "\"",
+     "name",
+     "\"",
+     ":",
+     " \"",
+     "get",
+     "_",
+     "weather",
+     "\"",
+     ",",
+     " \"",
+     "arguments",
+     "\"",
+     ":",
+     " {",
+     "\"",
+     "city",
+     "\"",
+     ":",
+     " \"",
+     "Paris",
+     "\"",
+     ",",
+     " \"",
+     "unit",
+     "\"",
+     ":",
+     " \"",
+     "celsius",
+     "\"",
+     "}",
+     "}",
+     "]",
+     "</tool_calls>"
+    ],
+    "shared": [
+     ".<tool_calls>"
+    ],
+    "one_token_ok": true
+   }
+  }
+ ]
+}

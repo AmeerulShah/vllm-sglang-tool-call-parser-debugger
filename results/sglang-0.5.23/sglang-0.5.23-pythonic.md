@@ -9,6 +9,8 @@
 
 ## 1. Tool call dropped or extra without streaming.
 
+Workaround: stream these requests (`"stream": true`) if streaming passes for this case in the table; otherwise there is no server-side workaround, so report it upstream.
+
 Minimal reproduction (case `negative-and-float`: negative numbers, floats, zero).
 
 Model output:
@@ -21,6 +23,8 @@ What the client gets wrong:
 - expected 1 tool call(s), got 0
 
 ## 2. Tool call dropped or extra whenever it streams, even one token at a time.
+
+Workaround: `"stream": false` for tool-calling requests.
 
 Minimal reproduction (case `negative-and-float`: negative numbers, floats, zero).
 

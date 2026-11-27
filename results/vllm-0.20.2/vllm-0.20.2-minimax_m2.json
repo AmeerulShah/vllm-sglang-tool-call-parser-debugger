@@ -7,6 +7,7 @@
  "problems": [
   {
    "summary": "Tool call dropped or extra whenever it streams, even one token at a time.",
+   "advice": "Workaround: `\"stream\": false` for tool-calling requests.",
    "kind": "tool call dropped or extra",
    "mode": "streaming",
    "trigger": "any split",
@@ -70,6 +71,7 @@
   },
   {
    "summary": "Text lost or changed whenever it streams, even one token at a time.",
+   "advice": "Workaround: `\"stream\": false` for tool-calling requests.",
    "kind": "text lost or changed",
    "mode": "streaming",
    "trigger": "any split",

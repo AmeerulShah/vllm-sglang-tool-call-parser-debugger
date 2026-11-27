@@ -1,0 +1,59 @@
+# toolcall-check: sglang 0.5.23, `--reasoning-parser glm47 --tool-call-parser glm47`
+
+**1 distinct problem(s)** in 196 runs over 7 cases.
+
+| # | What goes wrong | Cases hit |
+|---|---|---|
+| 1 | Tool call dropped or extra when the server sends `</tool_call><tool_call>…<arg_key>…</arg_key><arg_value>…</arg_value></tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling). | 1 (think-two-calls) |
+
+## 1. Tool call dropped or extra when the server sends `</tool_call><tool_call>…<arg_key>…</arg_key><arg_value>…</arg_value></tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).
+
+Workaround: `"stream": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
+
+Minimal reproduction (case `think-two-calls`: thinking, then two calls).
+
+Model output:
+```text
+<think>Weather first, then the time.</think>
+
+<tool_call>get_weather<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call><tool_call>get_time<arg_key>timezone</arg_key><arg_value>Europe/Paris</arg_value></tool_call>
+```
+
+Stream deltas, in order (the server calls the parser once per delta):
+```json
+[
+ "<think>",
+ "Weather",
+ " first",
+ ",",
+ " then",
+ " the",
+ " time",
+ ".",
+ "</think>",
+ "\n\n",
+ "<tool_call>",
+ "get",
+ "_",
+ "weather",
+ "<arg_key>",
+ "city",
+ "</arg_key>",
+ "<arg_value>",
+ "Paris",
+ "</arg_value>",
+ "<arg_key>",
+ "unit",
+ "</arg_key>",
+ "<arg_value>",
+ "celsius",
+ "</arg_value>",
+ "</tool_call><tool_call>get_time<arg_key>timezone</arg_key><arg_value>Europe/Paris</arg_value></tool_call>"
+]
+```
+
+What the client gets wrong:
+
+- expected 2 tool call(s), got 1
+
+Splits that fail: 1 of 27.

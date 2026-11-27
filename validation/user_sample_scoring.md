@@ -27,3 +27,25 @@ The tool catches the bug class it targets, but real users mostly arrive with a s
 3. **Missing formats** (7). DeepSeek V3.2/V4 DSML, Seed-OSS, InternLM2, Jamba, gpt-oss Harmony.
 4. **Streaming fields** (3). `id` and `type` on the first delta of every call, indexes 0..n-1.
 5. **Fix advice** in every report: a workaround such as `--stream-interval 1`, turning off speculative decoding, or `stream=false`, plus the version that fixes it when one is known.
+
+---
+
+# After the improvements (same 40 reports)
+
+These were built because of what the baseline showed:
+- `--output`: checks the user's own raw output, says whether the parser, the output or the parser choice is at fault, and gives a fix.
+- Reasoning + tool parser pairs.
+- Checks that streamed calls carry `id` and `type`.
+- Fix advice in every report.
+- New formats: DeepSeek V3.2/V4 DSML, Jamba, InternLM2.
+
+| Status | Reports | Issues |
+|---|---:|---|
+| **Solved end to end, verified.** I ran the user's own output or exact scenario, and the tool named the cause and the fix | **8** | vllm#59218, vllm#48294, vllm#17161, vllm#16190, vllm#57699, vllm#39771, vllm#69213 (found blind on 0.34.0), vllm#60348 (found blind on 0.30.0, passes on 0.34.0) |
+| **Covered, but not verifiable here.** The check exists, but needs the user's raw output (not posted) or a version older than 0.20 | 7 | vllm#14761, vllm#13125, vllm#17655, vllm#17089, vllm#34625, vllm#17790, vllm#18412 |
+| Outside what a parser check can see: request handling, or the engine corrupting generation on GPU | 10 | vllm#46262, vllm#44006, vllm#55080, vllm#49216, vllm#33215, vllm#62639, vllm#46263, vllm#33017, vllm#14170, vllm#59926 |
+| Still not covered | 14 | gpt-oss Harmony (vllm#26083, vllm#22578); formats Seed-OSS (vllm#32352), Spark-X2.5 (sglang#37608), Ripple (vllm#69243); DSML edge cases (vllm#47986, vllm#62051, sglang#44941); SGLang tool-call ids (sglang#7048); named `tool_choice` (vllm#16340); request options (sglang#37652); `</think>` inside arguments (vllm#61206); custom server code (vllm#16341); unread (vllm#21303) |
+
+**Result: from 2 of 39 (5%) to 8 verified and 7 more covered (15 of 39, 38%).** The gaps that remain are formats and request features, and each can be added when users ask for it. The 10 outside the scope need a GPU and the model.
+
+What the user gets, in their own words. On vllm#17161 the tool says "This output is in hermes's format, not llama3_json's. Serve with `--tool-call-parser hermes`", which is the fix the thread found after 5 comments. On vllm#16190 it says "The output holds a tool call without its start marker `[TOOL_CALLS]` … send `"skip_special_tokens": false`", again the thread's eventual fix.

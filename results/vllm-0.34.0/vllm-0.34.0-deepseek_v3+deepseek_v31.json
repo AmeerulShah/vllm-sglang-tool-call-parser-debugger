@@ -1,0 +1,273 @@
+{
+ "engine": "vllm",
+ "version": "0.34.0",
+ "parser": "deepseek_v3+deepseek_v31",
+ "runs": 196,
+ "cases": 7,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `<｜tool▁sep｜>…<｜tool▁call▁end｜>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "<｜tool▁sep｜>…<｜tool▁call▁end｜>",
+   "cases": [
+    "think-call",
+    "think-text-call",
+    "think-two-calls",
+    "empty-think-call",
+    "no-think-call"
+   ],
+   "example": {
+    "parser": "deepseek_v3+deepseek_v31",
+    "case": "think-call",
+    "note": "thinking, then a tool call",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "I need the weather tool for Paris.</think>\n\n<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>get_weather<｜tool▁sep｜>{\"city\": \"Paris\", \"unit\": \"celsius\"}<｜tool▁call▁end｜><｜tool▁calls▁end｜>",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [
+     "I",
+     " need",
+     " the",
+     " weather",
+     " tool",
+     " for",
+     " Paris",
+     ".",
+     "</think>",
+     "\n\n",
+     "<｜tool▁calls▁begin｜>",
+     "<｜tool▁call▁begin｜>",
+     "get",
+     "_weather",
+     "<｜tool▁sep｜>{\"city\": \"Paris\", \"unit\": \"celsius\"}<｜tool▁call▁end｜>",
+     "<｜tool▁calls▁end｜>"
+    ],
+    "shared": [
+     "<｜tool▁sep｜>{\"city\": \"Paris\", \"unit\": \"celsius\"}<｜tool▁call▁end｜>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Arguments not valid json when the server sends `…<｜tool▁call▁end｜><｜tool▁call▁begin｜>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "arguments not valid JSON",
+   "mode": "streaming",
+   "trigger": "…<｜tool▁call▁end｜><｜tool▁call▁begin｜>",
+   "cases": [
+    "think-two-calls"
+   ],
+   "example": {
+    "parser": "deepseek_v3+deepseek_v31",
+    "case": "think-two-calls",
+    "note": "thinking, then two calls",
+    "kind": "arguments not valid JSON",
+    "mode": "streaming",
+    "splits_failed": [
+     "every_5",
+     "markers_together",
+     "random_0",
+     "random_1",
+     "random_4",
+     "random_5",
+     "random_6",
+     "random_8",
+     "random_14",
+     "random_16",
+     "random_18"
+    ],
+    "splits_total": 27,
+    "model_output": "Weather first, then the time.</think>\n\n<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>get_weather<｜tool▁sep｜>{\"city\": \"Paris\", \"unit\": \"celsius\"}<｜tool▁call▁end｜><｜tool▁call▁begin｜>get_time<｜tool▁sep｜>{\"timezone\": \"Europe/Paris\"}<｜tool▁call▁end｜><｜tool▁calls▁end｜>",
+    "errors": [
+     "call 0: arguments are not valid JSON: '{\"city\": \"Paris\", \"unit\": \"celsius'"
+    ],
+    "deltas": [
+     "Weather",
+     " first",
+     ",",
+     " then",
+     " the",
+     " time",
+     ".",
+     "</think>",
+     "\n\n",
+     "<｜tool▁calls▁begin｜>",
+     "<｜tool▁call▁begin｜>",
+     "get",
+     "_weather",
+     "<｜tool▁sep｜>",
+     "{\"",
+     "city",
+     "\":",
+     " \"",
+     "Paris",
+     "\",",
+     " \"",
+     "unit",
+     "\":",
+     " \"",
+     "celsius",
+     "\"}<｜tool▁call▁end｜><｜tool▁call▁begin｜>",
+     "get",
+     "_time",
+     "<｜tool▁sep｜>",
+     "{\"",
+     "timezone",
+     "\":",
+     " \"",
+     "Europe",
+     "/Paris",
+     "\"}",
+     "<｜tool▁call▁end｜>",
+     "<｜tool▁calls▁end｜>"
+    ],
+    "shared": [
+     "\"}<｜tool▁call▁end｜><｜tool▁call▁begin｜>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `<｜tool▁sep｜>… | …<｜tool▁call▁end｜>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "<｜tool▁sep｜>… | …<｜tool▁call▁end｜>",
+   "cases": [
+    "think-two-calls"
+   ],
+   "example": {
+    "parser": "deepseek_v3+deepseek_v31",
+    "case": "think-two-calls",
+    "note": "thinking, then two calls",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "random_10"
+    ],
+    "splits_total": 27,
+    "model_output": "Weather first, then the time.</think>\n\n<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>get_weather<｜tool▁sep｜>{\"city\": \"Paris\", \"unit\": \"celsius\"}<｜tool▁call▁end｜><｜tool▁call▁begin｜>get_time<｜tool▁sep｜>{\"timezone\": \"Europe/Paris\"}<｜tool▁call▁end｜><｜tool▁calls▁end｜>",
+    "errors": [
+     "call 1: arguments {} != expected {\"timezone\": \"Europe/Paris\"}"
+    ],
+    "deltas": [
+     "Weather",
+     " first",
+     ",",
+     " then",
+     " the",
+     " time",
+     ".",
+     "</think>",
+     "\n\n",
+     "<｜tool▁calls▁begin｜>",
+     "<｜tool▁call▁begin｜>",
+     "get",
+     "_weather",
+     "<｜tool▁sep｜>",
+     "{\"",
+     "city",
+     "\":",
+     " \"",
+     "Paris",
+     "\",",
+     " \"",
+     "unit",
+     "\":",
+     " \"",
+     "celsius",
+     "\"}",
+     "<｜tool▁call▁end｜>",
+     "<｜tool▁call▁begin｜>",
+     "get",
+     "_time",
+     "<｜tool▁sep｜>{\"timezone",
+     "\": \"Europe/Paris\"}<｜tool▁call▁end｜>",
+     "<｜tool▁calls▁end｜>"
+    ],
+    "shared": [
+     "<｜tool▁sep｜>{\"timezone",
+     "\": \"Europe/Paris\"}<｜tool▁call▁end｜>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Text lost or changed when the server sends `…<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "text lost or changed",
+   "mode": "streaming",
+   "trigger": "…<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>",
+   "cases": [
+    "think-text-call"
+   ],
+   "example": {
+    "parser": "deepseek_v3+deepseek_v31",
+    "case": "think-text-call",
+    "note": "thinking, a sentence, then a tool call",
+    "kind": "text lost or changed",
+    "mode": "streaming",
+    "splits_failed": [
+     "every_5",
+     "markers_together",
+     "random_2",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_15",
+     "random_18"
+    ],
+    "splits_total": 27,
+    "model_output": "Use the weather tool.</think>\n\nLet me check.<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>get_weather<｜tool▁sep｜>{\"city\": \"Paris\", \"unit\": \"celsius\"}<｜tool▁call▁end｜><｜tool▁calls▁end｜>",
+    "errors": [
+     "content '\\n\\nLet me check', expected 'Let me check.'"
+    ],
+    "deltas": [
+     "Use",
+     " the",
+     " weather",
+     " tool",
+     ".",
+     "</think>",
+     "\n\n",
+     "Let",
+     " me",
+     " check",
+     ".<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>",
+     "get",
+     "_weather",
+     "<｜tool▁sep｜>",
+     "{\"",
+     "city",
+     "\":",
+     " \"",
+     "Paris",
+     "\",",
+     " \"",
+     "unit",
+     "\":",
+     " \"",
+     "celsius",
+     "\"}",
+     "<｜tool▁call▁end｜>",
+     "<｜tool▁calls▁end｜>"
+    ],
+    "shared": [
+     ".<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>"
+    ],
+    "one_token_ok": true
+   }
+  }
+ ]
+}

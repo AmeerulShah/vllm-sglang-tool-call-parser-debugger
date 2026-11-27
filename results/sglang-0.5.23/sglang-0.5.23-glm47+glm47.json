@@ -1,0 +1,67 @@
+{
+ "engine": "sglang",
+ "version": "0.5.23",
+ "parser": "glm47+glm47",
+ "runs": 196,
+ "cases": 7,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `</tool_call><tool_call>…<arg_key>…</arg_key><arg_value>…</arg_value></tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "</tool_call><tool_call>…<arg_key>…</arg_key><arg_value>…</arg_value></tool_call>",
+   "cases": [
+    "think-two-calls"
+   ],
+   "example": {
+    "parser": "glm47+glm47",
+    "case": "think-two-calls",
+    "note": "thinking, then two calls",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<think>Weather first, then the time.</think>\n\n<tool_call>get_weather<arg_key>city</arg_key><arg_value>Paris</arg_value><arg_key>unit</arg_key><arg_value>celsius</arg_value></tool_call><tool_call>get_time<arg_key>timezone</arg_key><arg_value>Europe/Paris</arg_value></tool_call>",
+    "errors": [
+     "expected 2 tool call(s), got 1"
+    ],
+    "deltas": [
+     "<think>",
+     "Weather",
+     " first",
+     ",",
+     " then",
+     " the",
+     " time",
+     ".",
+     "</think>",
+     "\n\n",
+     "<tool_call>",
+     "get",
+     "_",
+     "weather",
+     "<arg_key>",
+     "city",
+     "</arg_key>",
+     "<arg_value>",
+     "Paris",
+     "</arg_value>",
+     "<arg_key>",
+     "unit",
+     "</arg_key>",
+     "<arg_value>",
+     "celsius",
+     "</arg_value>",
+     "</tool_call><tool_call>get_time<arg_key>timezone</arg_key><arg_value>Europe/Paris</arg_value></tool_call>"
+    ],
+    "shared": [
+     "</tool_call><tool_call>get_time<arg_key>timezone</arg_key><arg_value>Europe/Paris</arg_value></tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  }
+ ]
+}

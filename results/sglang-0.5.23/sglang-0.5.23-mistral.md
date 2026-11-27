@@ -9,6 +9,8 @@
 
 ## 1. Tool call dropped or extra when the server sends `…[TOOL_CALLS]…[ARGS]…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).
 
+Workaround: `"stream": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
+
 Minimal reproduction (case `text-before`: text before the call must stay in content).
 
 Model output:
@@ -37,6 +39,8 @@ What the client gets wrong:
 Splits that fail: 1 of 27.
 
 ## 2. Streaming and non-streaming disagree on text when the server sends `…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).
+
+Workaround: use one mode for tool-calling requests, the one whose text handling you want.
 
 Minimal reproduction (case `text-after`: text after the call must stay in content, not leak into arguments).
 

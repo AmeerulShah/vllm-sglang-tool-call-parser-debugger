@@ -9,6 +9,8 @@
 
 ## 1. Wrong arguments or name when the server sends `…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).
 
+Workaround: `"stream": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
+
 Minimal reproduction (case `two-calls`: both calls must come back, in order).
 
 Model output:
@@ -89,6 +91,8 @@ What the client gets wrong:
 Splits that fail: 1 of 27.
 
 ## 2. Streaming and non-streaming disagree on text whenever it streams, even one token at a time.
+
+Workaround: use one mode for tool-calling requests, the one whose text handling you want.
 
 Minimal reproduction (case `text-after`: text after the call must stay in content, not leak into arguments).
 

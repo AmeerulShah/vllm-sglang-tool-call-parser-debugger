@@ -12,6 +12,8 @@
 
 ## 1. Tool call dropped or extra whenever it streams, even one token at a time.
 
+Workaround: `"stream": false` for tool-calling requests.
+
 Minimal reproduction (case `three-calls-text`: ).
 
 Model output:
@@ -29,6 +31,8 @@ Splits that fail: 27 of 27 (including one token per delta).
 
 ## 2. Wrong arguments or name without streaming.
 
+Workaround: stream these requests (`"stream": true`) if streaming passes for this case in the table; otherwise there is no server-side workaround, so report it upstream.
+
 Minimal reproduction (case `bool-null`: false, null and an empty list (limit is integer-or-null, so null is unambiguous in every format)).
 
 Model output:
@@ -41,6 +45,8 @@ What the client gets wrong:
 - call 0: arguments {"on": false, "limit": "null", "ids": []} != expected {"on": false, "limit": null, "ids": []}
 
 ## 3. Wrong arguments or name whenever it streams, even one token at a time.
+
+Workaround: `"stream": false` for tool-calling requests.
 
 Minimal reproduction (case `bool-null`: false, null and an empty list (limit is integer-or-null, so null is unambiguous in every format)).
 
@@ -58,6 +64,8 @@ Splits that fail: 27 of 27 (including one token per delta).
 
 ## 4. Streaming and non-streaming disagree on text whenever it streams, even one token at a time.
 
+Workaround: use one mode for tool-calling requests, the one whose text handling you want.
+
 Minimal reproduction (case `text-after`: text after the call must stay in content, not leak into arguments).
 
 Model output:
@@ -73,6 +81,8 @@ What the client gets wrong:
 Splits that fail: 27 of 27 (including one token per delta).
 
 ## 5. Other whenever it streams, even one token at a time.
+
+Workaround: `"stream": false` for tool-calling requests.
 
 Minimal reproduction (case `nested-args`: nested objects and arrays).
 

@@ -1,0 +1,8 @@
+{
+ "engine": "sglang",
+ "version": "0.5.23",
+ "parser": "deepseek_v4",
+ "runs": 336,
+ "cases": 12,
+ "problems": []
+}

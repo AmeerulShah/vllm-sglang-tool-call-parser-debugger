@@ -1,0 +1,143 @@
+{
+ "engine": "sglang",
+ "version": "0.5.23",
+ "parser": "glm45+glm45",
+ "runs": 196,
+ "cases": 7,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `</tool_call>…<tool_call>…<arg_key>…</arg_key>…<arg_value>…</arg_value>…</tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "</tool_call>…<tool_call>…<arg_key>…</arg_key>…<arg_value>…</arg_value>…</tool_call>",
+   "cases": [
+    "think-two-calls"
+   ],
+   "example": {
+    "parser": "glm45+glm45",
+    "case": "think-two-calls",
+    "note": "thinking, then two calls",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<think>Weather first, then the time.</think>\n\n<tool_call>get_weather\n<arg_key>city</arg_key>\n<arg_value>Paris</arg_value>\n<arg_key>unit</arg_key>\n<arg_value>celsius</arg_value>\n</tool_call>\n<tool_call>get_time\n<arg_key>timezone</arg_key>\n<arg_value>Europe/Paris</arg_value>\n</tool_call>",
+    "errors": [
+     "expected 2 tool call(s), got 1"
+    ],
+    "deltas": [
+     "<think>",
+     "Weather",
+     " first",
+     ",",
+     " then",
+     " the",
+     " time",
+     ".",
+     "</think>",
+     "\n\n",
+     "<tool_call>",
+     "get",
+     "_",
+     "weather",
+     "\n",
+     "<arg_key>",
+     "city",
+     "</arg_key>",
+     "\n",
+     "<arg_value>",
+     "Paris",
+     "</arg_value>",
+     "\n",
+     "<arg_key>",
+     "unit",
+     "</arg_key>",
+     "\n",
+     "<arg_value>",
+     "celsius",
+     "</arg_value>",
+     "\n",
+     "</tool_call>\n<tool_call>get_time\n<arg_key>timezone</arg_key>\n<arg_value>Europe/Paris</arg_value>\n</tool_call>"
+    ],
+    "shared": [
+     "</tool_call>\n<tool_call>get_time\n<arg_key>timezone</arg_key>\n<arg_value>Europe/Paris</arg_value>\n</tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Text lost or changed when the server sends `…<tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "text lost or changed",
+   "mode": "streaming",
+   "trigger": "…<tool_call>",
+   "cases": [
+    "think-text-call"
+   ],
+   "example": {
+    "parser": "glm45+glm45",
+    "case": "think-text-call",
+    "note": "thinking, a sentence, then a tool call",
+    "kind": "text lost or changed",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once",
+     "every_5",
+     "random_2",
+     "random_5",
+     "random_7",
+     "random_10",
+     "random_15",
+     "random_16"
+    ],
+    "splits_total": 27,
+    "model_output": "<think>Use the weather tool.</think>\n\nLet me check.\n<tool_call>get_weather\n<arg_key>city</arg_key>\n<arg_value>Paris</arg_value>\n<arg_key>unit</arg_key>\n<arg_value>celsius</arg_value>\n</tool_call>",
+    "errors": [
+     "content '\\n\\nLet me check', expected 'Let me check.'"
+    ],
+    "deltas": [
+     "<think>",
+     "Use",
+     " the",
+     " weather",
+     " tool",
+     ".",
+     "</think>",
+     "\n\n",
+     "Let",
+     " me",
+     " check",
+     ".\n<tool_call>",
+     "get",
+     "_",
+     "weather",
+     "\n",
+     "<arg_key>",
+     "city",
+     "</arg_key>",
+     "\n",
+     "<arg_value>",
+     "Paris",
+     "</arg_value>",
+     "\n",
+     "<arg_key>",
+     "unit",
+     "</arg_key>",
+     "\n",
+     "<arg_value>",
+     "celsius",
+     "</arg_value>",
+     "\n",
+     "</tool_call>"
+    ],
+    "shared": [
+     ".\n<tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  }
+ ]
+}

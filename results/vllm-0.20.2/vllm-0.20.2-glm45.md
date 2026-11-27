@@ -14,6 +14,8 @@
 
 ## 1. Tool call dropped or extra when the server sends `…<arg_key>…</arg_key>…<arg_value>…</arg_value>…<arg_key>…</arg_key>…<arg_value>…</arg_value>…</tool_call>…<tool_call>…<arg_key>…</arg_key>…<arg_value>…</arg_value>…</tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).
 
+Workaround: `"stream": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
+
 Minimal reproduction (case `two-calls`: both calls must come back, in order).
 
 Model output:
@@ -43,6 +45,8 @@ Stream deltas, in order (the server calls the parser once per delta):
 
 What the client gets wrong:
 
+- call 0: no id sent
+- call 0: type "function" never sent
 - call 0: no name
 - call 0: name None, expected 'get_weather'
 - call 0: arguments {} != expected {"city": "Paris", "unit": "celsius"}
@@ -51,6 +55,8 @@ What the client gets wrong:
 Splits that fail: 1 of 27.
 
 ## 2. Tool call dropped or extra when the server sends `…<arg_key>…</arg_key>…<arg_value>…</arg_value>…</tool_call>…<tool_call>…<arg_key>…</arg_key>…<arg_value>…</arg_value>…<arg_key>…</arg_key>…<arg_value>…</arg_value>…</tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).
+
+Workaround: `"stream": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
 
 Minimal reproduction (case `three-calls-text`: ).
 
@@ -116,6 +122,8 @@ Stream deltas, in order (the server calls the parser once per delta):
 
 What the client gets wrong:
 
+- call 1: no id sent
+- call 1: type "function" never sent
 - call 1: no name
 - call 1: name None, expected 'get_time'
 - call 1: arguments {} != expected {"timezone": "UTC"}
@@ -124,6 +132,8 @@ What the client gets wrong:
 Splits that fail: 1 of 27.
 
 ## 3. Wrong arguments or name when the server sends `…<arg_key>…</arg_key>…<arg_value>…</arg_value>…<arg_key>…</arg_key>…<arg_value>…</arg_value>…</tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).
+
+Workaround: `"stream": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
 
 Minimal reproduction (case `single`: one call, nothing else).
 
@@ -156,6 +166,8 @@ Splits that fail: 1 of 27.
 
 ## 4. Wrong arguments or name when the server sends `…<arg_key>…</arg_key>…<arg_value>…</arg_value>…<arg_key>…</arg_key>…<arg_value>…</arg_value>…</tool_call>…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).
 
+Workaround: `"stream": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
+
 Minimal reproduction (case `text-after`: text after the call must stay in content, not leak into arguments).
 
 Model output:
@@ -187,6 +199,8 @@ What the client gets wrong:
 Splits that fail: 1 of 27.
 
 ## 5. Wrong arguments or name when the server sends `…<arg_key>…</arg_key>…<arg_value>…</arg_value>…<arg_key>…</arg_key>…<arg_value>…</arg_value>…<arg_key>…</arg_key>…<arg_value>…</arg_value>…</tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).
+
+Workaround: `"stream": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
 
 Minimal reproduction (case `nested-args`: nested objects and arrays).
 
@@ -221,6 +235,8 @@ Splits that fail: 1 of 27.
 
 ## 6. Wrong arguments or name when the server sends `…<arg_key>…</arg_key>…<arg_value>…</arg_value>…<arg_key>…</arg_key>…<arg_value>…</arg_value>…<arg_key>…</arg_key>…<arg_value>…</arg_value>…<arg_key>…</arg_key>…<arg_value>…</arg_value>…</tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).
 
+Workaround: `"stream": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
+
 Minimal reproduction (case `negative-and-float`: negative numbers, floats, zero).
 
 Model output:
@@ -253,6 +269,8 @@ What the client gets wrong:
 Splits that fail: 1 of 27.
 
 ## 7. Streaming and non-streaming disagree on text whenever it streams, even one token at a time.
+
+Workaround: use one mode for tool-calling requests, the one whose text handling you want.
 
 Minimal reproduction (case `text-after`: text after the call must stay in content, not leak into arguments).
 

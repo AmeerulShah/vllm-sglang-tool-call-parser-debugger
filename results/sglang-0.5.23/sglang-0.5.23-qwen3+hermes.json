@@ -1,0 +1,198 @@
+{
+ "engine": "sglang",
+ "version": "0.5.23",
+ "parser": "qwen3+hermes",
+ "runs": 196,
+ "cases": 7,
+ "problems": [
+  {
+   "summary": "Tool call dropped or extra when the server sends `…<tool_call>…</tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "tool call dropped or extra",
+   "mode": "streaming",
+   "trigger": "…<tool_call>…</tool_call>",
+   "cases": [
+    "think-call",
+    "think-text-call",
+    "think-two-calls",
+    "empty-think-call"
+   ],
+   "example": {
+    "parser": "qwen3+hermes",
+    "case": "think-call",
+    "note": "thinking, then a tool call",
+    "kind": "tool call dropped or extra",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<think>I need the weather tool for Paris.</think>\n\n<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>",
+    "errors": [
+     "expected 1 tool call(s), got 0"
+    ],
+    "deltas": [
+     "<think>",
+     "I",
+     " need",
+     " the",
+     " weather",
+     " tool",
+     " for",
+     " Paris",
+     ".",
+     "</think>",
+     "\n\n<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>"
+    ],
+    "shared": [
+     "\n\n<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Wrong arguments or name when the server sends `…</tool_call>` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "wrong arguments or name",
+   "mode": "streaming",
+   "trigger": "…</tool_call>",
+   "cases": [
+    "no-think-call"
+   ],
+   "example": {
+    "parser": "qwen3+hermes",
+    "case": "no-think-call",
+    "note": "thinking turned off (enable_thinking=false), then a call",
+    "kind": "wrong arguments or name",
+    "mode": "streaming",
+    "splits_failed": [
+     "all_at_once"
+    ],
+    "splits_total": 27,
+    "model_output": "<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>",
+    "errors": [
+     "call 0: arguments {} != expected {\"city\": \"Paris\", \"unit\": \"celsius\"}"
+    ],
+    "deltas": [
+     "<tool_call>",
+     "\n",
+     "{\"",
+     "name",
+     "\":",
+     " \"",
+     "get",
+     "_weather",
+     "\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>"
+    ],
+    "shared": [
+     "\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>"
+    ],
+    "one_token_ok": true
+   }
+  },
+  {
+   "summary": "Text lost or changed when the server sends `…</tool_call>…` in one stream delta (several tokens per delta: speculative decoding / MTP, stream intervals, async scheduling).",
+   "advice": "Workaround: `\"stream\": false`, or stream one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.",
+   "kind": "text lost or changed",
+   "mode": "streaming",
+   "trigger": "…</tool_call>…",
+   "cases": [
+    "think-two-calls"
+   ],
+   "example": {
+    "parser": "qwen3+hermes",
+    "case": "think-two-calls",
+    "note": "thinking, then two calls",
+    "kind": "text lost or changed",
+    "mode": "streaming",
+    "splits_failed": [
+     "every_3",
+     "every_5",
+     "markers_together",
+     "random_0",
+     "random_2",
+     "random_3",
+     "random_4",
+     "random_5",
+     "random_6",
+     "random_7",
+     "random_8",
+     "random_9",
+     "random_10",
+     "random_11",
+     "random_12",
+     "random_14",
+     "random_15",
+     "random_16",
+     "random_17",
+     "random_19"
+    ],
+    "splits_total": 27,
+    "model_output": "<think>Weather first, then the time.</think>\n\n<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"get_time\", \"arguments\": {\"timezone\": \"Europe/Paris\"}}\n</tool_call>",
+    "errors": [
+     "content '\\n\\n\\n</tool_call>\\n', expected ''"
+    ],
+    "deltas": [
+     "<think>",
+     "Weather",
+     " first",
+     ",",
+     " then",
+     " the",
+     " time",
+     ".",
+     "</think>",
+     "\n\n",
+     "<tool_call>",
+     "\n",
+     "{\"",
+     "name",
+     "\":",
+     " \"",
+     "get",
+     "_weather",
+     "\",",
+     " \"",
+     "arguments",
+     "\":",
+     " {\"",
+     "city",
+     "\":",
+     " \"",
+     "Paris",
+     "\",",
+     " \"",
+     "unit",
+     "\":",
+     " \"",
+     "celsius",
+     "\"}}\n</tool_call>\n",
+     "<tool_call>",
+     "\n",
+     "{\"",
+     "name",
+     "\":",
+     " \"",
+     "get",
+     "_time",
+     "\",",
+     " \"",
+     "arguments",
+     "\":",
+     " {\"",
+     "timezone",
+     "\":",
+     " \"",
+     "Europe",
+     "/Paris",
+     "\"}}\n",
+     "</tool_call>"
+    ],
+    "shared": [
+     "\"}}\n</tool_call>\n"
+    ],
+    "one_token_ok": true
+   }
+  }
+ ]
+}
