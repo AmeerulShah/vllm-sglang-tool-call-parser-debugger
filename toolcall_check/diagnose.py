@@ -333,5 +333,7 @@ def to_markdown(engine_name, version, r, text):
     if r["other_parsers_that_find_calls"]:
         L += ["Other parsers that find tool calls in this output: "
               + ", ".join(f"`{p}`" for p in r["other_parsers_that_find_calls"]), ""]
-    L += ["Your output:", "```text", text, "```"]
+    L += ["Your output:", "```text", text, "```", "",
+          "Wrong or missing diagnosis? Open an issue with this report attached: "
+          "https://github.com/<owner>/toolcall-check/issues/new?template=wrong-diagnosis.md"]
     return "\n".join(L)
