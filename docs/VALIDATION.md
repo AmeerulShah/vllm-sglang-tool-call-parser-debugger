@@ -101,6 +101,8 @@ Not yet reported, on current releases:
 1. **vLLM 0.34.0, DeepSeek V3 and V3.1:** the text the model writes just before a tool call loses its last token when that token shares a delta with `<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>`. `"…for you."` arrives as `"…for you"`. The cause: when a new call starts in a multi-token delta, the "starting a new tool call" branch sets `text_portion = None` (`deepseekv3_tool_parser.py`). The same bug is open in SGLang as #42136. The V3 parser likewise drops the first token of text written after the calls, trigger `<｜tool▁call▁end｜><｜tool▁calls▁end｜>\nI`.
 2. **vLLM 0.34.0, Mistral v11+:** #48975 was fixed only without streaming. With streaming, at any split, text after the call still lands in `arguments`: `{"city": "Paris", "unit": "celsius"}\nI will report back…`.
 
+Both reproduce through vLLM 0.34.0's own OpenAI server too (section 2, and a one-token-per-step Mistral run).
+
 Tracker state that no longer matches the code:
 
 - **Closed but still broken in SGLang 0.5.23:** #27910, #41316 and #33901 were closed by the stale bot with no fix, and #25073 is closed too. All four still reproduce.
