@@ -45,7 +45,8 @@ from .util import time_limit
 NAMES = {
     "hermes": "hermes", "qwen3_coder": "qwen3_coder", "mistral": "mistral", "mistral_pre_v11": "mistral",
     "llama3_json": "llama3", "pythonic": "pythonic", "deepseek_v3": "deepseekv3", "deepseek_v31": "deepseekv31",
-    "kimi_k2": "kimi_k2", "glm45": "glm45", "deepseek_v32": "deepseekv32", "deepseek_v4": "deepseekv4", "glm47": "glm47", "minimax_m2": "minimax-m2", "gemma4": "gemma4",
+    "kimi_k2": "kimi_k2", "glm45": "glm45", "deepseek_v32": "deepseekv32", "deepseek_v4": "deepseekv4",
+    "qwen25": "qwen25", "internlm": "interns1", "glm47": "glm47", "minimax_m2": "minimax-m2", "gemma4": "gemma4",
 }
 
 
@@ -82,7 +83,10 @@ def _tools(tools):
 
 
 def _parser(name, markers, tools):
-    return FunctionCallParser(tools=_tools(tools), tool_call_parser=name, tokenizer=MarkerTokenizer(markers))
+    try:
+        return FunctionCallParser(tools=_tools(tools), tool_call_parser=name, tokenizer=MarkerTokenizer(markers))
+    except TypeError:  # older releases take no tokenizer
+        return FunctionCallParser(tools=_tools(tools), tool_call_parser=name)
 
 
 def pieces(markers, text):
@@ -121,7 +125,7 @@ def run_stream(name, markers, text, tools, split, reasoning_parser=None):
                 reasoning += rtext or ""
                 delta = delta or ""
             normal, items = p.parse_stream_chunk(delta)
-            if gi == len(groups) - 1:
+            if gi == len(groups) - 1 and hasattr(p, "parse_stream_end"):  # newer servers flush at the end
                 end_text, end_items = p.parse_stream_end()
                 normal = (normal or "") + end_text
                 items = list(items) + list(end_items)

@@ -173,6 +173,7 @@ FORMATS = {
     # vLLM parser name: (renderer, special-token markers)
     "hermes": (hermes, ["<tool_call>", "</tool_call>"]),
     "qwen3_coder": (qwen3_coder, ["<tool_call>", "</tool_call>"]),
+    "qwen3_xml": (qwen3_coder, ["<tool_call>", "</tool_call>"]),  # same Qwen3-Coder XML, another parser
     "mistral": (mistral, ["[TOOL_CALLS]", "[ARGS]"]),
     "mistral_pre_v11": (mistral_pre_v11, ["[TOOL_CALLS]"]),
     "llama3_json": (llama3_json, ["<|python_tag|>", "<|eom_id|>", "<|eot_id|>"]),
@@ -190,6 +191,7 @@ FORMATS = {
     "deepseek_v4": (dsml_v4, []),
     "jamba": (jamba, ["<tool_calls>", "</tool_calls>"]),
     "internlm": (internlm2, ["<|action_start|>", "<|plugin|>", "<|action_end|>"]),
+    "qwen25": (hermes, ["<tool_call>", "</tool_call>"]),  # SGLang's qwen25/qwen detector: Hermes JSON
     "glm45": (glm45, ["<tool_call>", "</tool_call>", "<arg_key>", "</arg_key>", "<arg_value>", "</arg_value>"]),
 }
 
@@ -208,7 +210,7 @@ CANNOT = {
 # used is one the model's real tokenizer also has, so a finding is never an artifact of a cut
 # the model could not produce. Formats not listed use word-sized pieces.
 TOKENIZER = {
-    "hermes": "qwen", "qwen3_coder": "qwen", "llama3_json": "llama3", "pythonic": "llama3",
+    "hermes": "qwen", "qwen3_coder": "qwen", "qwen3_xml": "qwen", "qwen25": "qwen", "llama3_json": "llama3", "pythonic": "llama3",
     "deepseek_v3": "deepseek", "deepseek_v31": "deepseek",
     "mistral": "mistral-v7", "mistral_pre_v11": "mistral-v3",
     "deepseek_v32": "deepseek", "deepseek_v4": "deepseek",

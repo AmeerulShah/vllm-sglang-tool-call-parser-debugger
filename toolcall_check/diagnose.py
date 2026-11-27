@@ -8,11 +8,40 @@ The raw output must keep special tokens (e.g. from the server log, or a non-stre
 from __future__ import annotations
 
 import json
+import re
 
 from .chunking import STRATEGIES
 from .formats import FORMATS
 from .minimize import describe, minimize
-from .runner import _safe, configure
+from .runner import _safe, configure as _configure_fmt
+from . import faketok
+
+# Special tokens seen in the user's output beyond the parser's own markers (<think>, <|im_start|>, …):
+# they must stay single tokens, and ChatML-style <|…|> tokens are "special" (dropped by skip_special_tokens).
+_EXTRA = {"markers": [], "skipped": []}
+
+
+def _detect_extra(text):
+    import re
+    found = set(re.findall(r"<\|[A-Za-z_]+\|>", text))
+    for t in ("<think>", "</think>"):
+        if t in text:
+            found.add(t)
+    _EXTRA["markers"] = sorted(found)
+    _EXTRA["skipped"] = sorted(t for t in found if t.startswith("<|"))
+
+
+def configure(fmt):
+    from .formats import SKIPPED
+    _configure_fmt(fmt)
+    base = SKIPPED.get(fmt, []) if fmt in SKIPPED else []
+    if base is None:  # every marker special for this family
+        return
+    faketok.set_skipped(list(base) + [t for t in _EXTRA["skipped"] if t not in FORMATS[fmt][1]])
+
+
+def _markers(fmt):
+    return list(FORMATS[fmt][1]) + [m for m in _EXTRA["markers"] if m not in FORMATS[fmt][1]]
 
 
 def _tools_for(names):
@@ -99,10 +128,10 @@ def recognize(engine, text, tools=None):
     them as tools, since some parsers only return calls to declared tools."""
     def one_pass(t):
         out = {}
-        for fmt, (_, markers) in FORMATS.items():
+        for fmt in FORMATS:
             if engine.supports(fmt):
                 configure(fmt)
-                out[fmt] = _safe(engine.run_nonstream, engine.parser_name(fmt), markers, text, t)
+                out[fmt] = _safe(engine.run_nonstream, engine.parser_name(fmt), _markers(fmt), text, t)
         return out
     if tools:
         return one_pass(tools), tools
@@ -114,10 +143,11 @@ def recognize(engine, text, tools=None):
 def _missing_marker(engine, text, tools, only=None):
     """Does putting a format's start marker in front make some parser read a call?"""
     starts = {"mistral_pre_v11": "[TOOL_CALLS] ", "llama3_json": "<|python_tag|>"}
-    for fmt, (_, markers) in FORMATS.items():
-        if (only and fmt != only) or not engine.supports(fmt) or not markers:
+    for fmt, (_, own) in FORMATS.items():
+        if (only and fmt != only) or not engine.supports(fmt) or not own:
             continue
-        m = starts.get(fmt, markers[0])
+        markers = _markers(fmt)
+        m = starts.get(fmt, own[0])
         if text.lstrip().startswith(m.strip()):
             continue
         configure(fmt)
@@ -128,23 +158,289 @@ def _missing_marker(engine, text, tools, only=None):
 
 
 def diagnose(engine, fmt, text, tools=None):
-    """Returns a dict with a verdict and the evidence behind it."""
-    markers = FORMATS[fmt][1]
+    """Returns a dict with a verdict, advice and the evidence behind them."""
+    from .reference import read
+    _detect_extra(text)
+    markers = _markers(fmt)
     name = engine.parser_name(fmt)
+    user_tools = tools
     found, tools = recognize(engine, text, tools)
     configure(fmt)
     ns, crash = found.get(fmt, (None, "parser not supported by this engine"))
-    # other parsers that read real calls here, most specific first (more of their markers in the text)
     alt = sorted((f for f, (g, c) in found.items() if f != fmt and _plausible(g)),
                  key=lambda f: -sum(text.count(m) for m in FORMATS[f][1]))
     r = {"parser": name, "format": fmt, "non_streaming": ns, "crash": crash, "streaming": [], "verdict": "",
-         "advice": [], "other_parsers_that_find_calls": alt}
+         "advice": [], "other_parsers_that_find_calls": alt, "expected": None}
+    if crash:
+        r["verdict"] = f"The {name} parser crashes on this output without streaming: {crash}"
+        r["advice"].append("Report it upstream with this report attached; it holds your output.")
+        return r
+
+    exp = expected(engine, fmt, text, tools)
+    r["expected"] = exp
+    if exp is None:
+        return _legacy_diagnose(engine, fmt, text, tools, found, r)
+
+    family = {m for m in FORMATS[fmt][1] if len(m) > 2}
+    same_family = [a for a in alt if family & {m for m in FORMATS[a][1] if len(m) > 2}]
+    other_family = [a for a in alt if a not in same_family]
+
+    # 0a. A call without its start marker: neither reading finds a call, but adding the marker makes one.
+    if not exp["calls"] and not ns["calls"]:
+        own_marker = _missing_marker(engine, text, tools, only=fmt)
+        if own_marker:
+            _, marker = own_marker
+            r["verdict"] = (f"The output holds a tool call without its start marker `{marker}`, so the {name} parser "
+                            f"returns it as text. The marker was stripped before parsing, or the model skipped it.")
+            r["advice"] += ["If you copied this from an API response, get the raw output again (`--response` with "
+                            "`\"return_token_ids\": true`) and check that instead.",
+                            f"If `{marker}` is in the raw output, the server strips it: send "
+                            f"`\"skip_special_tokens\": false` with tool requests.",
+                            "If the model skips it, use the model's official chat template, or "
+                            "`tool_choice: \"required\"`."]
+            return r
+
+    # 0. Wrong parser: by an independent reading, the calls are in another format, and its parser reads them.
+    if not exp["calls"]:
+        for a in alt:
+            ra = read(a, text, tools)
+            if ra and ra["calls"] and not (family and any(m in text for m in family)
+                                           and a in same_family and read(fmt, text, tools)["calls"]):
+                b_ = engine.parser_name(a)
+                wrote = ", ".join(f"`{c['name']}`" for c in ra["calls"])
+                r["verdict"] = (f"This output is in {b_}'s format, not {name}'s: the model called {wrote}, and "
+                                + (f"the {name} parser returns no tool call." if not ns["calls"] else
+                                   f"the {name} parser is not built for it: it picks up the call without "
+                                   f"streaming here, but that is not reliable."))
+                r["advice"].append(f"Serve with `--tool-call-parser {b_}`, or use a chat template that makes the "
+                                   f"model write {name}'s format.")
+                r["expected"] = {**expected(engine, a, text, tools), "format": a}
+                return r
+
+    # 1. The parser returns no call although the model wrote one.
+    if exp["calls"] and not ns["calls"]:
+        own_marker = _missing_marker(engine, text, tools, only=fmt)
+        wrote = ", ".join(f"`{c['name']}`" for c in exp["calls"])
+        if other_family and not (family & set(re.findall("|".join(map(re.escape, family)) or "$^", text))):
+            b_ = engine.parser_name(other_family[0])
+            r["verdict"] = (f"This output is in {b_}'s format, not {name}'s, so the {name} parser finds no tool call "
+                            f"(the model called {wrote}).")
+            r["advice"].append(f"Serve with `--tool-call-parser {b_}`, or use a chat template that makes the model "
+                               f"write {name}'s format.")
+        elif own_marker:
+            _, marker = own_marker
+            r["verdict"] = (f"The model called {wrote} but the output has no start marker `{marker}`, so the {name} "
+                            f"parser returns no tool call. The marker was stripped before parsing, or the model "
+                            f"skipped it.")
+            r["advice"] += [f"If `{marker}` is in the raw output but not in what you pasted, the server strips it: "
+                            f"send `\"skip_special_tokens\": false` with tool requests.",
+                            "If the model skips it, report it upstream: the parser could accept a call without "
+                            "its start marker. Meanwhile `tool_choice: \"required\"` or the official chat "
+                            "template make the marker more reliable."]
+        else:
+            stray = [t for t in _EXTRA["skipped"] if any(t in blk for blk in _call_blocks(fmt, text))]
+            r["verdict"] = (f"The model called {wrote}, but the {name} parser returns no tool call"
+                            + (", and the client receives an empty message" if not _norm(ns["content"]) else
+                               ", only text")
+                            + "." + (f" A stray special token {', '.join(f'`{t}`' for t in stray)} sits inside "
+                                     f"the call." if stray else ""))
+            r["advice"].append("toolcall-check reads the call (see Expected below), so the parser is stricter than "
+                               "the model's output. Report it upstream with this report.")
+            if same_family:
+                r["advice"].append(f"Workaround: `--tool-call-parser {engine.parser_name(same_family[0])}` reads this "
+                                   f"output.")
+        _stream_checks(engine, fmt, name, markers, text, tools, exp, ns, r)
+        _add_stream_verdict(r, ns_ok=False)
+        return r
+
+    # 2. Compare what the parser returns with what the model wrote, without and with streaming.
+    ns_diff = compare_expected(exp, ns, user_tools or tools)
+    r["non_streaming_vs_output"] = ns_diff
+    _stream_checks(engine, fmt, name, markers, text, tools, exp, ns, r)
+    verdicts = []
+    if ns_diff:
+        verdicts.append(f"Without streaming, the {name} parser gets this output wrong: " + "; ".join(ns_diff) + ".")
+    if verdicts or r["streaming"]:
+        r["verdict"] = " ".join(verdicts)
+        _add_stream_verdict(r, ns_ok=not ns_diff)
+        r["advice"].append("Report it upstream with this report: it holds your output, the expected result and "
+                           "the minimal deltas.")
+    else:
+        r["verdict"] = (f"The {name} parser handles this output correctly, with and without streaming, under all "
+                        f"{len(STRATEGIES)} delta splits.")
+        r["advice"].append("If your client still sees a problem, look at the request (tool_choice, chat template) "
+                           "or the client, not the parser.")
+    return r
+
+
+def expected(engine, fmt, text, tools):
+    """What a correct server returns for this output: calls, content and (if a reasoning parser is set) reasoning."""
+    from .reference import read
+    rp = getattr(engine, "OPTS", {}).get("reasoning_parser")
+    thinking, body = None, text
+    if rp and "</think>" in text:
+        thinking, body = text.split("</think>", 1)
+        thinking = thinking.replace("<think>", "")
+    ref = read(fmt, body, tools)
+    if ref is None:
+        return None
+    content, reasoning = ref["content"], thinking
+    if rp and "append_think" in rp and thinking is not None:
+        content, reasoning = f"<think>{thinking}</think>" + content, ""
+    return {"calls": ref["calls"], "content": content, "reasoning": reasoning, "quoted": ref["quoted"]}
+
+
+def _call_blocks(fmt, text):
+    block = _BLOCKS.get(fmt)
+    return re.findall(block, text, flags=re.S) if block else []
+
+
+def _coerce(args, types):
+    out = {}
+    for k, v in (args or {}).items():
+        t = types.get(k)
+        if isinstance(v, str) and t in ("integer", "number", "boolean", "object", "array"):
+            try:
+                v = json.loads(v)
+            except (json.JSONDecodeError, ValueError):
+                pass
+        out[k] = v
+    return out
+
+
+def compare_expected(exp, got, tools):
+    """Plain-language differences between what the model wrote and what the client receives."""
+    from .reference import _types
+    issues = []
+    want, have = exp["calls"], got.get("calls") or []
+    if len(have) != len(want):
+        extra = [c["name"] for c in have if c["name"] not in [w["name"] for w in want]]
+        missing = [w["name"] for w in want if w["name"] not in [c["name"] for c in have]]
+        if exp.get("quoted") and len(have) > len(want):
+            issues.append("it turns tool-call markup that the model quoted (in a code fence or backticks) into a "
+                          "real tool call")
+        msg = f"{len(want)} tool call(s) in your output, {len(have)} returned"
+        if missing:
+            msg += " (missing: " + ", ".join(f"`{m}`" for m in missing) + ")"
+        if extra:
+            msg += " (not written by the model as a call: " + ", ".join(f"`{m}`" for m in extra) + ")"
+        issues.append(msg)
+    for i, (w, h) in enumerate(zip(want, have)):
+        if h["name"] != w["name"]:
+            issues.append(f"call {i} is named `{h['name']}`, the model wrote `{w['name']}`")
+            continue
+        try:
+            dup = []
+            ga = json.loads(h["arguments"] or "{}", object_pairs_hook=lambda kv: (
+                dup.extend(k for k, n in __import__("collections").Counter(k for k, _ in kv).items() if n > 1)
+                or dict(kv)))
+        except json.JSONDecodeError:
+            issues.append(f"call {i} (`{w['name']}`) arguments are not valid JSON: {h['arguments'][:80]!r}")
+            continue
+        if dup:
+            issues.append(f"call {i} (`{w['name']}`) arguments repeat the key(s) " + ", ".join(f"`{k}`" for k in dup)
+                          + " (duplicate JSON members; strict clients reject them)")
+        types = _types(tools, w["name"])
+        if _coerce(ga, types) != _coerce(w["args"], types):
+            lost = [k for k in w["args"] if k not in ga]
+            if lost:
+                issues.append(f"call {i} (`{w['name']}`) is missing parameter(s) " + ", ".join(f"`{k}`" for k in lost))
+            else:
+                issues.append(f"call {i} (`{w['name']}`) arguments are {json.dumps(ga, ensure_ascii=False)[:120]}, "
+                              f"the model wrote {json.dumps(w['args'], ensure_ascii=False)[:120]}")
+    if tools:
+        offered = {(t.get("function", t)).get("name") for t in tools}
+        stray = [c["name"] for c in have if c["name"] not in offered]
+        if stray:
+            issues.append("returned call(s) to tool(s) not in the request: " + ", ".join(f"`{n}`" for n in stray))
+        for c in have:
+            f = next((t.get("function", t) for t in tools if (t.get("function", t)).get("name") == c["name"]), None)
+            req = ((f or {}).get("parameters") or {}).get("required") or []
+            try:
+                a = json.loads(c["arguments"] or "{}")
+            except json.JSONDecodeError:
+                continue
+            miss = [k for k in req if k not in a]
+            if miss:
+                issues.append(f"`{c['name']}` is returned without its required parameter(s) "
+                              + ", ".join(f"`{k}`" for k in miss))
+    if _norm(got.get("content")) != _norm(exp["content"]):
+        if _norm(exp["content"]) and _norm(exp["content"]) not in _norm(got.get("content")):
+            issues.append(f"your text {_norm(exp['content'])[:80]!r} is not returned as content "
+                          f"(content: {_norm(got.get('content'))[:60]!r})")
+        elif _norm(got.get("content")):
+            issues.append(f"extra text returned as content: {_norm(got.get('content'))[:80]!r}")
+    if exp.get("reasoning") is not None and _norm(got.get("reasoning")) != _norm(exp["reasoning"]):
+        issues.append(f"reasoning_content is {_norm(got.get('reasoning'))[:60]!r}, the model's thinking was "
+                      f"{_norm(exp['reasoning'])[:60]!r}")
+    return list(dict.fromkeys(issues))
+
+
+def _stream_checks(engine, fmt, name, markers, text, tools, exp, ns, r):
+    """Every delta split: does the streamed result match what the model wrote?"""
+    bad = {}
+    ns_diff = compare_expected(exp, ns, tools)
+    n_correct = 0
+    for s_ in STRATEGIES:
+        got, crash = _safe(engine.run_stream, name, markers, text, tools, s_)
+        errs = [crash] if crash else compare_expected(exp, got, tools)
+        n_correct += not errs
+        if errs and errs != ns_diff:
+            bad.setdefault(errs[0][:40], (s_, errs, [], got))[2].append(s_.__name__)
+    r["stream_correct_splits"] = n_correct
+    for key, (s_, errs, splits, got) in bad.items():
+        groups = s_(engine.pieces(markers, text), set(markers))
+        if "one_token" not in splits:
+            def fails(gs, key=key):
+                g2, crash = _safe(engine.run_stream, name, markers, text, tools, lambda p, m: gs)
+                e = [crash] if crash else compare_expected(exp, g2, tools)
+                return bool(e) and e != ns_diff and e[0][:40] == key
+            groups = minimize(fails, groups)
+            got, crash = _safe(engine.run_stream, name, markers, text, tools, lambda p, m: groups)
+            errs = [crash] if crash else compare_expected(exp, got, tools)
+        r["streaming"].append({"errors": errs, "splits_failed": splits, "splits_total": len(STRATEGIES),
+                               "one_token_ok": "one_token" not in splits,
+                               "shared": describe(groups) if "one_token" not in splits else [],
+                               "deltas": ["".join(g) for g in groups], "matches_output": not errs,
+                               "vs_output": errs})
+
+
+def _add_stream_verdict(r, ns_ok):
+    if not ns_ok and r.get("stream_correct_splits") == len(STRATEGIES):
+        r["verdict"] += " Streaming returns it correctly."
+        r["advice"].insert(0, "Workaround now: stream these requests (`\"stream\": true`); streaming returns the "
+                              "right result.")
+        r["streaming"] = []
+        return
+    if not r["streaming"]:
+        if r["verdict"] and not ns_ok:
+            r["verdict"] += " Streaming gives the same wrong result."
+        return
+    multi_only = all(x["one_token_ok"] for x in r["streaming"])
+    when = " when several tokens share a delta" if multi_only else ", at any delta size"
+    errs = list(dict.fromkeys(e for x in r["streaming"] for e in x["errors"]))
+    r["verdict"] = (r["verdict"] + " " if r["verdict"] else "") + \
+        (f"With streaming{when}, it gets it wrong: " + "; ".join(errs[:3]) + ".")
+    if ns_ok:
+        r["advice"].insert(0, "Workaround now: `\"stream\": false` for tool-calling requests (non-streaming returns "
+                              "the right result).")
+        if multi_only:
+            r["advice"].insert(1, "Or keep streaming with one token per delta: `--stream-interval 1`, no "
+                                  "speculative decoding or MTP, no `--async-scheduling`.")
+
+
+def _legacy_diagnose(engine, fmt, text, tools, found, r):
+    """Heuristic verdict for formats the reference reader can't read independently (Gemma 4)."""
+    markers = _markers(fmt)
+    name = engine.parser_name(fmt)
+    ns, crash = r["non_streaming"], r["crash"]
+    alt = r["other_parsers_that_find_calls"]
 
     if crash:
         r["verdict"] = f"The {name} parser crashes on this output without streaming: {crash}"
         r["advice"].append("Report it upstream with this output attached (`toolcall-check` wrote it to the report).")
         return r
-    leaked = _leaks(markers, ns)
+    leaked = _leaks(FORMATS[fmt][1], ns)
     own_marker = _missing_marker(engine, text, tools, only=fmt) if not ns["calls"] else None
     if not ns["calls"]:
         if own_marker:
@@ -266,7 +562,9 @@ def _diff_kind(e):
 
 # Tool-call blocks per format, to find the text the model wrote outside its calls.
 _BLOCKS = {
-    "hermes": r"<tool_call>.*?</tool_call>", "qwen3_coder": r"<tool_call>.*?</tool_call>",
+    "hermes": r"<tool_call>.*?</tool_call>", "qwen25": r"<tool_call>.*?</tool_call>",
+    "qwen3_coder": r"<tool_call>.*?</tool_call>",
+    "qwen3_xml": r"<tool_call>.*?</tool_call>",
     "glm45": r"<tool_call>.*?</tool_call>", "glm47": r"<tool_call>.*?</tool_call>",
     "deepseek_v3": r"<｜tool▁calls▁begin｜>.*?<｜tool▁calls▁end｜>", "deepseek_v31": r"<｜tool▁calls▁begin｜>.*?<｜tool▁calls▁end｜>",
     "kimi_k2": r"<\|tool_calls_section_begin\|>.*?<\|tool_calls_section_end\|>",
@@ -306,7 +604,7 @@ def raw_issues(fmt, text, result):
         if missing and result.get("calls"):
             out.append("parameter(s) " + ", ".join(f"`{m}`" for m in missing) + " in your output are missing from the arguments")
         n_blocks = len(re.findall(block, text, flags=re.S))
-        if fmt in ("hermes", "qwen3_coder", "glm45", "glm47") and len(result.get("calls", [])) < n_blocks:
+        if fmt in ("hermes", "qwen3_coder", "qwen3_xml", "glm45", "glm47") and len(result.get("calls", [])) < n_blocks:
             out.append(f"{n_blocks} tool-call block(s) in your output, {len(result.get('calls', []))} call(s) returned")
     return out
 
