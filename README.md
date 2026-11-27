@@ -7,7 +7,7 @@ pip install toolcall-check     # where vLLM or SGLang is installed
 toolcall-check --server http://localhost:8000 --request failing_request.json
 ```
 
-It sends the failing request to your server once, as your client does, gets the model's raw output, and checks it. Here it is on vLLM 0.34.0's own server, replaying the model output from a real report ([vllm#48347](https://github.com/vllm-project/vllm/issues/48347); see `validation/live/`):
+It sends the failing request to your server as your client does (once; twice for a streamed request on SGLang), gets the model's raw output, and checks it. Here it is on vLLM 0.34.0's own server, replaying the model output from a real report ([vllm#48347](https://github.com/vllm-project/vllm/issues/48347); see `validation/live/`):
 
 ```text
 $ toolcall-check --server http://localhost:8000 --request request.json
