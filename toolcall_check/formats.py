@@ -137,6 +137,38 @@ def gemma4(case):
     return case.before + "".join(f"<|tool_call>call:{c.name}{_g4(c.args)}<tool_call|>" for c in case.calls)
 
 
+def dsml(case, wrapper="function_calls"):
+    """DeepSeek V3.2 (function_calls) / V4 (tool_calls) DSML: strings raw with string="true", other values
+    as JSON with string="false"."""
+    if not case.calls:
+        return case.before
+    s = case.before + f"<｜DSML｜{wrapper}>\n"
+    for c in case.calls:
+        s += f'<｜DSML｜invoke name="{c.name}">\n'
+        for k, v in c.args.items():
+            raw, flag = (v, "true") if isinstance(v, str) else (_j(v), "false")
+            s += f'<｜DSML｜parameter name="{k}" string="{flag}">{raw}</｜DSML｜parameter>\n'
+        s += "</｜DSML｜invoke>\n"
+    return s + f"</｜DSML｜{wrapper}>"
+
+
+def dsml_v4(case):
+    return dsml(case, "tool_calls")
+
+
+def jamba(case):
+    if not case.calls:
+        return case.before
+    return case.before + "<tool_calls>[" + ", ".join(_j({"name": c.name, "arguments": c.args}) for c in case.calls) + "]</tool_calls>"
+
+
+def internlm2(case):
+    if not case.calls:
+        return case.before
+    c = case.calls[0]
+    return case.before + "<|action_start|><|plugin|>" + _j({"name": c.name, "parameters": c.args}) + "<|action_end|>"
+
+
 FORMATS = {
     # vLLM parser name: (renderer, special-token markers)
     "hermes": (hermes, ["<tool_call>", "</tool_call>"]),
@@ -154,6 +186,10 @@ FORMATS = {
     "minimax_m2": (minimax_m2, ["<minimax:tool_call>", "</minimax:tool_call>", "<think>", "</think>"]),
     "gemma4": (gemma4, ["<|tool_call>", "<tool_call|>", Q, "<|channel>", "<channel|>"]),
     "glm47": (glm47, ["<tool_call>", "</tool_call>", "<arg_key>", "</arg_key>", "<arg_value>", "</arg_value>"]),
+    "deepseek_v32": (dsml, []),   # DSML tags are ordinary text in DeepSeek's vocabulary, not single tokens
+    "deepseek_v4": (dsml_v4, []),
+    "jamba": (jamba, ["<tool_calls>", "</tool_calls>"]),
+    "internlm": (internlm2, ["<|action_start|>", "<|plugin|>", "<|action_end|>"]),
     "glm45": (glm45, ["<tool_call>", "</tool_call>", "<arg_key>", "</arg_key>", "<arg_value>", "</arg_value>"]),
 }
 
@@ -165,6 +201,7 @@ PARSER_NAME = {"mistral_pre_v11": "mistral"}
 CANNOT = {
     "pythonic": {"text-before", "text-after"},      # the call list must be the whole message
     "llama3_json": {"text-before", "text-after"},   # same: python_tag JSON is the whole message
+    "internlm": {"multi"},                           # InternLM2 makes one call per turn
 }
 
 # Which tokenizer decides where text can be cut into tokens (see realtok.py). Each boundary
@@ -174,6 +211,7 @@ TOKENIZER = {
     "hermes": "qwen", "qwen3_coder": "qwen", "llama3_json": "llama3", "pythonic": "llama3",
     "deepseek_v3": "deepseek", "deepseek_v31": "deepseek",
     "mistral": "mistral-v7", "mistral_pre_v11": "mistral-v3",
+    "deepseek_v32": "deepseek", "deepseek_v4": "deepseek",
 }
 
 # Markers the model's tokenizer flags "special": true (dropped when the server decodes with

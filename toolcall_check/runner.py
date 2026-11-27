@@ -119,6 +119,8 @@ def check_parser(engine, fmt_name, cases=CASES, strategies=STRATEGIES, tools=TOO
     for case in cases:
         if case.calls and ((case.before and "text-before" in cannot) or (case.after and "text-after" in cannot)):
             continue
+        if len(case.calls) > 1 and "multi" in cannot:
+            continue
         text = (render(case) if render else fmt(case)) + ("\n" + case.after if case.after else "")
         ns, crash = _safe(engine.run_nonstream, parser, markers, text, tools)
         runs += 1

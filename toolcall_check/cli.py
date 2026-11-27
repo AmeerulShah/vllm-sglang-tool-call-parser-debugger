@@ -36,6 +36,9 @@ def main(argv=None):
     ap.add_argument("--list", action="store_true", help="list supported parsers")
     ap.add_argument("--out", default="toolcall-check-report", help="directory for reports (markdown + json)")
     ap.add_argument("--output", metavar="FILE", help="check one real model output (raw text, special tokens kept)")
+    ap.add_argument("--reasoning-parser", metavar="NAME", help="with --output: the reasoning parser your server uses")
+    ap.add_argument("--prompt-think", action="store_true",
+                    help="with --output: your chat template ends the prompt with <think> (output starts inside thinking)")
     ap.add_argument("--tools", metavar="FILE", help="the request's tools as JSON (optional, for --output)")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args(argv)
@@ -67,6 +70,9 @@ def main(argv=None):
             ap.error("--output needs exactly one --parser (the one your server uses)")
         text = open(a.output, encoding="utf-8").read().rstrip("\n")
         tools = json.load(open(a.tools)) if a.tools else None
+        if a.reasoning_parser:
+            engine.set_request_options(reasoning_parser=a.reasoning_parser, prompt_think=a.prompt_think,
+                                       chat_template_kwargs={"enable_thinking": True})
         r = diagnose(engine, parsers[0], text, tools)
         os.makedirs(a.out, exist_ok=True)
         md = diag_md(a.engine, version, r, text)

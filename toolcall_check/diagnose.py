@@ -282,6 +282,11 @@ def raw_issues(fmt, text, result):
     if not result:
         return out
     block = _BLOCKS.get(fmt)
+    if "</think>" in text and result.get("reasoning") is not None:
+        think = text.split("</think>", 1)[0].replace("<think>", "")
+        if _norm(think) and _norm(think) not in _norm(result.get("reasoning")):
+            out.append(f"your thinking {_norm(think)[:60]!r} is missing from reasoning_content")
+        text = text.split("</think>", 1)[1]
     if block:
         outside = _norm(re.sub(block, " ", text, flags=re.S))
         if outside and outside not in _norm(result.get("content")):

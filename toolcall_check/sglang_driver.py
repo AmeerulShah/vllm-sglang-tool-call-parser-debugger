@@ -45,7 +45,7 @@ from .util import time_limit
 NAMES = {
     "hermes": "hermes", "qwen3_coder": "qwen3_coder", "mistral": "mistral", "mistral_pre_v11": "mistral",
     "llama3_json": "llama3", "pythonic": "pythonic", "deepseek_v3": "deepseekv3", "deepseek_v31": "deepseekv31",
-    "kimi_k2": "kimi_k2", "glm45": "glm45", "glm47": "glm47", "minimax_m2": "minimax-m2", "gemma4": "gemma4",
+    "kimi_k2": "kimi_k2", "glm45": "glm45", "deepseek_v32": "deepseekv32", "deepseek_v4": "deepseekv4", "glm47": "glm47", "minimax_m2": "minimax-m2", "gemma4": "gemma4",
 }
 
 
