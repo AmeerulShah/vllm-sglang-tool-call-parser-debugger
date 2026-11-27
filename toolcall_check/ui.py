@@ -131,3 +131,25 @@ def compare_results(a, b):
         return (" ".join((x.get("content") or "").split()),
                 [(c.get("name"), " ".join(str(c.get("arguments", "")).split())) for c in x.get("calls") or []])
     return [] if norm(a) == norm(b) else ["differ"]
+
+
+def check_summary(engine_name, version, parser, bugs, runs, n_cases, report):
+    from .report import advice
+    L = [DIM(f"toolcall-check · {engine_name} {version} · {parser} · {runs} runs over {n_cases} cases, "
+             f"27 stream splits each"), ""]
+    if not bugs:
+        L.append(GREEN("✓ ") + BOLD("Pass: every tool call, argument and text came back as the model wrote it."))
+    else:
+        L.append(RED("✗ ") + BOLD(f"{len(bugs)} problem(s)"))
+        for i, b in enumerate(bugs, 1):
+            if b["mode"] == "non-streaming":
+                when = "without streaming"
+            elif b["trigger"] == "any split":
+                when = "whenever it streams"
+            else:
+                when = f"when `{b['trigger']}` share one delta"
+            L.append(f"  {i}. {b['kind'].capitalize().replace('json', 'JSON')} {when}  " + DIM(f"({len(b['cases'])} case(s))"))
+        tips = list(dict.fromkeys(advice(b) for b in bugs))
+        L += ["", BOLD("What to do:")] + [f"  • {t.removeprefix('Workaround: ')[:1].upper()}{t.removeprefix('Workaround: ')[1:]}" for t in tips]
+    L += ["", DIM(f"Full report, with a minimal reproduction per problem: {report}")]
+    return "\n".join(L)

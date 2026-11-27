@@ -1,0 +1,11 @@
+Here is what a tool call looks like:
+
+```xml
+<tool_call>
+<function=Bash>
+<parameter=command>ls -la</parameter>
+</function>
+</tool_call>
+```
+
+That is the format.

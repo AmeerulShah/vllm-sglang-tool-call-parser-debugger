@@ -1,0 +1,16 @@
+[
+ {
+  "type": "function",
+  "function": {
+   "name": "Bash",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "command": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+]

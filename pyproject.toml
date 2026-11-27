@@ -5,15 +5,22 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "toolcall-check"
 version = "0.1.0"
-description = "Check that your LLM serving engine returns the tool calls your model actually made, under every way it streams them."
+description = "Why do my agent's tool calls come back wrong? Checks vLLM and SGLang tool-call parsing against what the model actually wrote, streaming included."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 dependencies = ["regex"]
+keywords = ["vllm", "sglang", "tool-calling", "function-calling", "llm-serving", "agents", "testing"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Testing",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 
 [project.optional-dependencies]
 mistral = ["mistral-common[sentencepiece]"]
+test = ["pytest"]
 
 [project.scripts]
 toolcall-check = "toolcall_check.cli:main"

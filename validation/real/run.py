@@ -53,7 +53,7 @@ for e in CORPUS:
             print(f"{e['issue']} {v}: sources missing"); continue
         code = CHILD % {"root": ROOT, "here": HERE, "issue": e["issue"], "engine": e["engine"]}
         p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=900,
-                           env=dict(os.environ, PYTHONPATH=src + ":/home/claude/stubs"))
+                           env=dict(os.environ, PYTHONPATH=src + (":/home/claude/stubs" if e["engine"] == "sglang" else "")))
         line = (p.stdout.strip().splitlines() or [""])[-1]
         try:
             res = json.loads(line)

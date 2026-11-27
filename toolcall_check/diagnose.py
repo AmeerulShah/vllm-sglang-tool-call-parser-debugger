@@ -259,7 +259,8 @@ def diagnose(engine, fmt, text, tools=None):
     _stream_checks(engine, fmt, name, markers, text, tools, exp, ns, r)
     verdicts = []
     if ns_diff:
-        verdicts.append(f"Without streaming, the {name} parser gets this output wrong: " + "; ".join(ns_diff) + ".")
+        verdicts.append(f"Without streaming, the {name} parser gets this output wrong: " + "; ".join(ns_diff[:2])
+                        + (f" (+{len(ns_diff) - 2} more in the report)" if len(ns_diff) > 2 else "") + ".")
     if verdicts or r["streaming"]:
         r["verdict"] = " ".join(verdicts)
         _add_stream_verdict(r, ns_ok=not ns_diff)
@@ -373,7 +374,12 @@ def compare_expected(exp, got, tools):
     if exp.get("reasoning") is not None and _norm(got.get("reasoning")) != _norm(exp["reasoning"]):
         issues.append(f"reasoning_content is {_norm(got.get('reasoning'))[:60]!r}, the model's thinking was "
                       f"{_norm(exp['reasoning'])[:60]!r}")
-    return list(dict.fromkeys(issues))
+    issues = list(dict.fromkeys(issues))
+    if exp.get("quoted") and any(i.startswith("it turns tool-call markup") for i in issues):
+        # The quoted markup explains the extra call and the missing text; don't list them as separate problems.
+        issues = [i for i in issues if not (i.startswith(f"{len(want)} tool call(s)") or i.startswith("your text")
+                                            or i.startswith("returned call(s) to tool(s) not in"))]
+    return issues
 
 
 def _stream_checks(engine, fmt, name, markers, text, tools, exp, ns, r):
@@ -419,8 +425,14 @@ def _add_stream_verdict(r, ns_ok):
     multi_only = all(x["one_token_ok"] for x in r["streaming"])
     when = " when several tokens share a delta" if multi_only else ", at any delta size"
     errs = list(dict.fromkeys(e for x in r["streaming"] for e in x["errors"]))
-    r["verdict"] = (r["verdict"] + " " if r["verdict"] else "") + \
-        (f"With streaming{when}, it gets it wrong: " + "; ".join(errs[:3]) + ".")
+    ns_diff = r.get("non_streaming_vs_output") or []
+    new = [e for e in errs if not any(e[:30] == n[:30] for n in ns_diff)]
+    if not ns_ok and not new:
+        r["verdict"] += " Streaming gets it wrong the same way."
+    else:
+        r["verdict"] = (r["verdict"] + " " if r["verdict"] else "") + \
+            (f"With streaming{when}, it gets it wrong" + (" too" if not ns_ok else "") + ": "
+             + "; ".join(new[:2]) + (f" (+{len(new) - 2} more in the report)" if len(new) > 2 else "") + ".")
     if ns_ok:
         r["advice"].insert(0, "Workaround now: `\"stream\": false` for tool-calling requests (non-streaming returns "
                               "the right result).")

@@ -39,17 +39,16 @@ def _engine(name, server=None):
 
 
 def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] in ("diagnose", "check", "list"):  # subcommand spelling; flags carry the meaning
-        argv = (["--list"] if argv[0] == "list" else []) + argv[1:]
     ap = argparse.ArgumentParser(prog="toolcall-check", description=__doc__.splitlines()[0],
                                  epilog="\n".join(__doc__.splitlines()[2:]),
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("command", nargs="?", choices=["diagnose", "check", "list"],
+                    help="optional; the flags decide what runs (list = --list)")
     ap.add_argument("--engine", choices=["vllm", "sglang"], help="default: the --server's engine, else vllm")
     ap.add_argument("--parser", help="the --tool-call-parser your server uses (engine name, e.g. hermes, "
                                      "deepseekv31); with --output/--server it can be omitted or 'auto'")
-    ap.add_argument("--server", metavar="URL", help="your running vLLM/SGLang server: sends --request once, "
-                                                    "non-streaming, and checks the raw output it produced")
+    ap.add_argument("--server", metavar="URL", help="your running vLLM/SGLang server: sends --request once, as "
+                                                    "your client does, and checks the raw output it produced")
     ap.add_argument("--request", metavar="FILE", help="with --server: the failing chat request body (JSON; - for stdin)")
     ap.add_argument("--api-key", metavar="KEY", default=os.environ.get("OPENAI_API_KEY"),
                     help="with --server (default: $OPENAI_API_KEY)")
@@ -69,6 +68,7 @@ def main(argv=None):
     ap.add_argument("--tools", metavar="FILE", help="the request's tools as JSON (optional, for --output)")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args(argv)
+    a.list = a.list or a.command == "list"
 
     server = None
     if a.server:
@@ -118,14 +118,17 @@ def main(argv=None):
         summary.append((p, runs, bugs))
         worst = max(worst, len(bugs))
         if not a.quiet and not a.all:
-            print(to_markdown(a.engine, version, p, bugs, runs, n_cases))
+            from .ui import check_summary
+            print(to_markdown(a.engine, version, p, bugs, runs, n_cases) if a.markdown else
+                  check_summary(a.engine, version, p, bugs, runs, n_cases, os.path.abspath(base + ".md")))
     if a.all and not a.quiet:
         print(f"{a.engine} {version}\n")
         print(f"{'parser':26s} {'result':8s} problems")
         for p, runs, bugs in summary:
             print(f"{p:26s} {'pass' if not bugs else 'FAIL':8s} " + ("; ".join(sentence(b)[:90] for b in bugs[:3]) +
                                                                   (f" (+{len(bugs) - 3} more)" if len(bugs) > 3 else "")))
-    print(f"\nReports: {os.path.abspath(a.out)}", file=sys.stderr)
+    if a.all:
+        print(f"\nReports: {os.path.abspath(a.out)}", file=sys.stderr)
     return 1 if worst else 0
 
 
@@ -187,6 +190,12 @@ def _diagnose(a, ap, engine, version, server):
                          "in the prompt")
         engine.set_request_options(reasoning_parser=a.reasoning_parser, prompt_think=prompt_think,
                                    chat_template_kwargs=request.get("chat_template_kwargs") or {"enable_thinking": True})
+    tc = request.get("tool_choice")
+    if hasattr(engine, "parser_used") and not engine.parser_used(fmt, tc):
+        print(f"With tool_choice {json.dumps(tc)}, {a.engine} {version} does not run the {engine.parser_name(fmt)} "
+              f"parser: it constrains the output and reads the calls itself. This check covers the tool-call parser, "
+              f"so it does not apply to this request. The raw output is saved in {a.output}.")
+        return 2
     r = diagnose(engine, fmt, text, tools)
     exp = r.get("expected")
     if server_got is not None and exp:

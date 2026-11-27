@@ -1,0 +1,3 @@
+<tool_call>
+{"name": "get_current_weather", "arguments": {"location": "Boston", "unit": "fahrenheit"}}
+</tool_call>

@@ -114,6 +114,21 @@ def supports(fmt_name):
     return name in reg
 
 
+def parser_used(fmt_name, tool_choice):
+    """Does the server run the tool-call parser for this tool_choice? With "required" or a named tool,
+    vLLM decodes with structured output and parses JSON itself, unless the parser opts out."""
+    if tool_choice in (None, "auto"):
+        return True
+    if tool_choice == "none":
+        return False
+    from vllm.tool_parsers import ToolParserManager
+    try:
+        cls = ToolParserManager.get_tool_parser(parser_name(fmt_name))
+    except Exception:
+        return True
+    return getattr(cls, "supports_required_and_named", True) is False
+
+
 def version():
     import vllm
     return getattr(vllm, "__version__", "unknown")

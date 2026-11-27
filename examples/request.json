@@ -1,0 +1,30 @@
+{
+ "model": "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+ "stream": true,
+ "messages": [
+  {
+   "role": "user",
+   "content": "What's the weather in Paris?"
+  }
+ ],
+ "tools": [
+  {
+   "type": "function",
+   "function": {
+    "name": "get_weather",
+    "description": "Current weather",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "city": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "city"
+     ]
+    }
+   }
+  }
+ ]
+}

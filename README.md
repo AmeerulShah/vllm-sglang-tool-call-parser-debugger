@@ -1,62 +1,88 @@
 # toolcall-check
 
-**For teams serving open models with tool calling on vLLM or SGLang: toolcall-check tells you, in one command and without a GPU, why your agent's tool calls come back wrong, and what to do about it.**
+**For teams serving open models with tool calling on vLLM or SGLang: toolcall-check tells you, in one command, why your agent's tool calls come back wrong and what to do about it.** It runs your engine's own parser code, so no GPU is needed.
 
 ```bash
-pip install toolcall-check     # next to the vLLM or SGLang you run
-
-# My agent misbehaves: check the model's real output against my parser
-toolcall-check --engine vllm --parser qwen3_coder --output raw.txt
-#   or straight from a response to a request sent with "return_token_ids": true
-toolcall-check --engine vllm --parser qwen3_coder --response resp.json --tokenizer Qwen/Qwen3-Coder-30B-A3B-Instruct
-
-# Before upgrading the engine: is tool calling right for my parser, streaming included?
-toolcall-check --engine vllm --parser deepseek_v31
-toolcall-check --engine sglang --all
+pip install toolcall-check     # where vLLM or SGLang is installed
+toolcall-check --server http://localhost:8000 --request failing_request.json
 ```
+
+It sends the failing request to your server once, gets the model's raw output, and checks it. Here it is on a real report ([vllm#48347](https://github.com/vllm-project/vllm/issues/48347)), from `examples/`:
+
+```text
+$ toolcall-check --output examples/lost-while-streaming.txt --parser internlm --tools examples/lost-while-streaming.tools.json
+toolcall-check · vllm 0.34.0 · --tool-call-parser internlm
+
+✗ With streaming when several tokens share a delta, it gets it wrong: 1 tool call(s) in your output, 0 returned (missing: `get_weather`).
+
+  The model wrote:          get_weather({"city": "Tokyo"}), text "Sure, let me check."
+  Replay, no streaming:     get_weather({"city": "Tokyo"}), text "Sure, let me check."
+  Replay, streaming:        fails in 1/27 delta splits · trigger: `.<|action_start|><|plugin|>{"name": "get_weather", "parameters": {"city": "Tokyo"}}<|action_end|>`
+
+What to do:
+  • Workaround now: `"stream": false` for tool-calling requests (non-streaming returns the right result).
+  • Or keep streaming with one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
+  • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
+```
+
+## What it tells you
+
+One verdict, with the fix:
+
+- **You chose the wrong parser.** The output is in another model family's format; serve with `--tool-call-parser X`.
+- **A start marker was stripped.** Send `"skip_special_tokens": false`.
+- **The parser drops part of the output:** a call, a parameter or text.
+- **Streaming changes the result.** You get the exact tokens that must share one delta to trigger it, and the workaround.
+- **Quoted markup becomes a call.** An example the model wrote in a code fence comes back as a real tool call.
+- **The arguments are broken:** invalid JSON, duplicate keys, a required parameter missing, or a tool that isn't in the request.
+- **Thinking and answer are mixed up** (add `--reasoning-parser`).
+- **The parser is fine.** Then look at the request, the chat template or the client.
+
+Every run also writes a markdown report, ready to attach to an upstream issue.
+
+## Three ways to run it
+
+**1. Against your running server** (`--server URL --request FILE`). toolcall-check reads the engine, version and, on SGLang, the parser from the server. It shows what your server returned next to what the model wrote. If the request streams on vLLM, it also replays the parser with your server's own delta boundaries, and tells you whether that reproduces what your client got. The engine version installed here should match the server's; it warns you if it doesn't. The simplest way is to run it inside the server's container:
+
+```bash
+docker exec -i <container> sh -c 'pip install -q toolcall-check && toolcall-check --server http://localhost:8000 --request -' < failing_request.json
+```
+
+**2. Offline, from the raw output.** `--output raw.txt` takes the model's text with special tokens kept. `--response resp.json --tokenizer <model>` takes a saved response to a request sent with `"return_token_ids": true`. The parser is detected from the output if you leave out `--parser`.
+
+**3. Before an engine upgrade** (`--parser NAME` or `--all`). This runs 12 test cases written in each model's real format through that version's parsers, once without streaming and under 27 ways of splitting the stream. Every failure is shrunk to the tokens that trigger it. Exit code 0 means everything passed, so it works as a CI gate.
 
 ## Why
 
-Agents break when the server mangles a tool call: a call is silently dropped, the arguments are not valid JSON, the thinking leaks into the answer, or the text is cut off. Across 61,576 issues in 10 serving projects, this is the fastest-growing user problem: 4 issues per half-year in early 2024, 292 in late 2026, 778 in total. Many of these bugs appear only when the server sends several tokens in one stream delta (speculative decoding, MTP, `stream_interval`, async scheduling). The engines' own tests rarely cover that case, because they stream one token at a time.
+Agents break when the server mangles a tool call: a call is silently dropped, the arguments are not valid JSON, the thinking leaks into the answer, or the text is cut off. Across 61,576 issues in 10 serving projects, this is the fastest-growing user problem: 4 issues per half-year in early 2024, 292 in late 2026, 778 in total. Many of these bugs appear only when the server sends several tokens in one stream delta (speculative decoding, MTP, `stream_interval`, async scheduling). The engines' own tests rarely catch that, because they stream one token at a time.
 
-## What it does
+## How it works
 
-**`--output`: your own output.** Give it the raw text your model produced, with special tokens kept, and the parser your server uses. The easiest way to get that text: send the failing request again with `"return_token_ids": true`, save the response, and pass it as `--response resp.json --tokenizer <model>`. The tool tells you which of these it is, with the fix:
-- The parser loses part of your output: a call, a parameter or text, with or without streaming.
-- Streaming changes the result. You get the exact tokens that trigger it, and the workaround (`"stream": false`, or `--stream-interval 1` without speculative decoding).
-- The output is in another model family's format, so you should serve with `--tool-call-parser X` instead.
-- The call's start marker was stripped, so you should send `"skip_special_tokens": false`.
-- The model wrote no tool call at all. That's a prompt or model issue, not the server.
+- **Your engine's own parser, along its own server path.** Each version is driven the way its server calls the parser, including end-of-stream flushes.
+- **An independent reading of what the model meant.** A lenient reader per format says which calls and text the model wrote. It ignores markup inside code fences. The parser's answer is compared against it, without and with streaming.
+- **Only cuts a real tokenizer can make.** Streams are split only at the model's own token boundaries, and each marker is kept or dropped on decode as the model's tokenizer does. So a finding is never an artifact of an impossible split.
 
-Add `--reasoning-parser` to check where the thinking ends.
-
-**`--parser` / `--all`: your engine version.** It runs test cases written in each model's real format through the engine's own parser code, the way that version's server calls it. Each case runs once without streaming and under 27 ways of splitting the stream. Every failure is shrunk to the tokens that trigger it, and the report includes the workaround.
-
-**Why the results hold:**
-- Text is cut only where the model's real tokenizer cuts it.
-- Each marker is kept or dropped exactly as the model's tokenizer does.
-- Each engine version is driven along its own serving code path.
-
-Black-box checkers such as toolcall-conformance query a running server with a live model. They need a GPU, they get whatever chunking the model happens to produce, and they can't say which tokens caused a failure.
+Black-box checkers such as toolcall-conformance query a live server. They get whatever chunking the model happens to produce, and they can't say which tokens caused a failure.
 
 ## Results
 
 | Test | Result |
 |---|---|
-| 40 random real user reports (tool-call issues in vLLM and SGLang) | Cause and fix found for 8, verified on the users' own outputs (vs. 2 before `--output` and reasoning checks); 7 more covered but not verifiable here (no raw output posted, or a version older than 0.20); 10 are outside what a parser check can see (request handling, GPU-side corruption) |
-| Reported bugs, replayed exactly | 15 of 15 fail on the affected versions (14 with the exact reported symptom) and pass on the versions that fixed them |
-| The same bugs, found blind by the tool's own cases | 16 of 16, on the right versions |
-| Issue-tracker corrections | 4 closed SGLang issues still reproduce on 0.5.23. 3 open vLLM issues are already fixed in 0.34.0 |
+| Real model outputs from 43 GitHub issues, on the reporters' versions | Verdict names the reported problem in 42; the miss feeds single characters that no tokenizer produces |
+| 40 random real user reports | Cause and fix found for 8, verified on the users' own outputs (2 before `--output`); 7 covered but not verifiable; 10 outside what a parser check can see |
+| Reported bugs, replayed exactly | 15 of 15 fail on the affected versions and pass on the versions that fixed them |
+| The same bugs, found blind by the generic cases | 16 of 16, on the right versions |
+| Tracker corrections | 4 closed SGLang issues still reproduce on 0.5.23. 3 open vLLM issues are already fixed in 0.34.0 |
 | Not yet reported (vLLM 0.34.0) | DeepSeek V3/V3.1 cut the text next to a tool call. Mistral v11+ puts trailing text into the arguments when streaming |
 
-Details: [docs/VALIDATION.md](docs/VALIDATION.md), [validation/user_sample_scoring.md](validation/user_sample_scoring.md). Which parser works on which version: [docs/MATRIX.md](docs/MATRIX.md).
+Details: [docs/VALIDATION.md](docs/VALIDATION.md). Which parser works on which version: [docs/MATRIX.md](docs/MATRIX.md).
 
 ## Supported
 
-- **Engines:** vLLM (tested on 0.20.2, 0.30.0 and 0.34.0) and SGLang (tested on 0.5.23).
-- **Tool parsers:** `hermes`, `qwen3_coder`, `deepseek_v3`, `deepseek_v31`, `deepseek_v32`, `deepseek_v4`, `kimi_k2`, `glm45`, `glm47`, `minimax_m2`, `gemma4`, `mistral` (v11+ and pre-v11), `llama3_json`, `pythonic`, `jamba`, `internlm`.
+- **Engines:** vLLM and SGLang. Tested on vLLM 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23.
+- **Tool parsers:** `hermes`, `qwen3_coder`, `qwen3_xml`, `qwen25`, `deepseek_v3`, `deepseek_v31`, `deepseek_v32`, `deepseek_v4`, `kimi_k2`, `glm45`, `glm47`, `minimax_m2`, `gemma4`, `mistral` (v11+ and pre-v11), `llama3_json`, `pythonic`, `jamba`, `internlm`. SGLang names (`deepseekv31`, `minimax-m2`, …) work too. `toolcall-check list` shows what your installed engine has.
 - **Reasoning + tool pairs:** `qwen3+hermes`, `qwen3+qwen3_coder`, `deepseek_v3+deepseek_v31`, `glm45+glm45`, `glm47+glm47`.
 
-Exit code 0 means everything passed, so it works as a CI gate before an engine upgrade.
+A wrong or missing diagnosis is a bug: open an issue with the report attached.
 
 License: Apache-2.0.

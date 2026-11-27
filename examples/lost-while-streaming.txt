@@ -1,0 +1,1 @@
+Sure, let me check.<|action_start|><|plugin|>{"name": "get_weather", "parameters": {"city": "Tokyo"}}<|action_end|>
