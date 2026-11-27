@@ -41,7 +41,8 @@ class Accumulator:
             for tc in d.get("tool_calls") or []:
                 i = tc.get("index", len(self.calls))
                 while len(self.calls) <= i:
-                    self.calls.append({"name": None, "arguments": ""})
+                    self.calls.append({"name": None, "arguments": "", "id": None})
+                self.calls[i]["id"] = self.calls[i]["id"] or tc.get("id")
                 f = tc.get("function") or {}
                 self.calls[i]["name"] = (self.calls[i]["name"] or "") + f["name"] if f.get("name") else self.calls[i]["name"]
                 self.calls[i]["arguments"] += f.get("arguments") or ""
@@ -183,9 +184,16 @@ def run(a, engine, version, server):
                 self.wfile.flush()
             if acc.chunk_ids:
                 jobs.put((n, req, [i for c in acc.chunk_ids for i in c], acc.chunk_ids, None, acc.result()))
-            else:
-                print(f"· #{n} not checked: the server sent no token ids while streaming (SGLang does not; "
-                      f"send this request without streaming to check it)", flush=True)
+            else:  # no raw output (SGLang sends no ids while streaming): the request contract can still be checked
+                from .analyze import contract
+                broken = contract(req, acc.result())
+                if broken:
+                    stats["problems"] += 1
+                    print("\n" + RED(f"✗ #{n}") + " Your server broke the request's tool-call contract: "
+                          + "; ".join(broken) + ".\n", flush=True)
+                else:
+                    print(f"· #{n} streamed without token ids (SGLang sends none): request contract held; send it "
+                          f"without streaming for the full check", flush=True)
 
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), Proxy)
     print(f"toolcall-check watch · {server['engine']} {server.get('version') or ''} at {base} · parser "

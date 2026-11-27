@@ -67,3 +67,34 @@ def test_watch_flags_the_streamed_response(tmp_path):
     assert "! #1 your client got it right" in out, out
     assert "✗ #2" in out and "the internlm parser causes it" in out, out
     assert (tmp_path / "request-0002" / "raw-output.txt").read_text() == RAW
+
+
+def test_watch_sglang_stream_contract(tmp_path):
+    # sglang#7048: the second streamed call never gets an id. SGLang streams no token ids, so only the contract is checked.
+    if not has_engine("sglang"):
+        pytest.skip("sglang not importable")
+    tc = lambda i, name, cid: {"tool_calls": [{"index": i, "id": cid, "type": "function",  # noqa: E731
+                                               "function": {"name": name, "arguments": '{"city": "Paris"}'}}]}
+    stream = [("a", tc(0, "get_weather", "call_1")), ("b", tc(1, "get_weather", None))]
+    srv, url, _ = serve("sglang", "ab", None, version="0.5.23", parser="hermes", stream=stream)
+    port = _free_port()
+    proxy = subprocess.Popen([sys.executable, "-m", "toolcall_check.cli", "watch", "--server", url, "--port", str(port),
+                              "--out", str(tmp_path)], env=_env("sglang"), stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True)
+    lines = []
+    threading.Thread(target=lambda: [lines.append(x) for x in proxy.stdout], daemon=True).start()
+    try:
+        for _ in range(120):
+            if any("Point your agent" in x for x in lines):
+                break
+            time.sleep(0.5)
+        _post(f"http://127.0.0.1:{port}/v1/chat/completions",
+              {"model": "m", "messages": [{"role": "user", "content": "hi"}], "tools": TOOLS, "stream": True})
+        for _ in range(60):
+            if any("#1" in x for x in lines):
+                break
+            time.sleep(0.5)
+    finally:
+        proxy.terminate()
+        srv.shutdown()
+    assert "came back without an `id`" in "".join(lines), "".join(lines)

@@ -44,6 +44,8 @@ One verdict, with the fix:
 - **Streaming changes the result.** You get the exact tokens that must share one delta to trigger it, and the workaround.
 - **Quoted markup becomes a call.** An example the model wrote in a code fence comes back as a real tool call.
 - **The arguments are broken:** invalid JSON, duplicate keys, a required parameter missing, or a tool that isn't in the request.
+- **The server ignored the request:** `tool_choice` `required`, a named tool or `none` not honoured, `finish_reason` saying `tool_calls` with no call, or calls without ids (`--server` and `watch`).
+- **The model wrote the call inside its thinking** and never closed it, so the reasoning parser keeps it.
 - **Thinking and answer are mixed up** (add `--reasoning-parser`).
 - **The parser is fine.** Then look at the request, the chat template or the client.
 
@@ -89,9 +91,10 @@ Black-box checkers such as toolcall-conformance query a live server. They get wh
 | Test | Result |
 |---|---|
 | `--server` against vLLM's real server (scripted model), on 0.20.2, 0.30.0 and 0.34.0 | 39 of 39 runs right, reasoning included. In every run, the replay equals what the server returned or streamed |
-| Real model outputs from 43 GitHub issues, on the reporters' versions | Verdict names the reported problem in 42; the miss feeds single characters that no tokenizer produces |
+| **30 fresh real reports it had never seen** (blind, random) | Of the 19 in scope: 8 solved and verified (3 before the fixes this test drove), 9 covered but not verifiable here, 2 not covered |
+| Real model outputs from 44 GitHub issues, on the reporters' versions | Verdict names the reported problem in 43; the miss feeds single characters that no tokenizer produces |
 | The same real outputs through vLLM's real server (28 issues, 4 versions) | The replay equals what the server sent in 82 of 82 checks |
-| 40 random real user reports | Cause and fix found for 8, verified on the users' own outputs (2 before `--output`); 7 covered but not verifiable; 10 outside what a parser check can see |
+| 40 random real user reports (the set the first fixes were tuned on) | Cause and fix found for 9, verified on the users' own outputs (2 before `--output`); 7 covered but not verifiable; 10 outside what a parser check can see |
 | Reported bugs, replayed exactly | 15 of 15 fail on the affected versions and pass on the versions that fixed them |
 | The same bugs, found blind by the generic cases | 16 of 16, on the right versions |
 | Tracker corrections | 4 closed SGLang issues still reproduce on 0.5.23. 3 open vLLM issues are already fixed in 0.34.0 |
@@ -102,7 +105,7 @@ Details: [docs/VALIDATION.md](docs/VALIDATION.md). Which parser works on which v
 ## Supported
 
 - **Engines:** vLLM and SGLang. Tested on vLLM 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23.
-- **Tool parsers:** `hermes`, `qwen3_coder`, `qwen3_xml`, `qwen25`, `deepseek_v3`, `deepseek_v31`, `deepseek_v32`, `deepseek_v4`, `kimi_k2`, `glm45`, `glm47`, `minimax_m2`, `gemma4`, `mistral` (v11+ and pre-v11), `llama3_json`, `pythonic`, `jamba`, `internlm`. SGLang names (`deepseekv31`, `minimax-m2`, …) work too. `toolcall-check list` shows what your installed engine has.
+- **Tool parsers:** `hermes`, `qwen3_coder`, `qwen3_xml`, `qwen25`, `deepseek_v3`, `deepseek_v31`, `deepseek_v32`, `deepseek_v4`, `kimi_k2`, `glm45`, `glm47`, `minimax_m2`, `gemma4`, `mistral` (v11+ and pre-v11), `llama3_json`, `pythonic`, `olmo3`, `jamba`, `internlm`. SGLang names (`deepseekv31`, `minimax-m2`, …) work too. `toolcall-check list` shows what your installed engine has.
 - **Reasoning + tool pairs:** `qwen3+hermes`, `qwen3+qwen3_coder`, `deepseek_v3+deepseek_v31`, `glm45+glm45`, `glm47+glm47`.
 
 A wrong or missing diagnosis is a bug: open an issue with the report attached.

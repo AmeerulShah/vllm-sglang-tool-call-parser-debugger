@@ -1,6 +1,6 @@
 # Validation: does toolcall-check catch the bugs users actually hit?
 
-Six tests, all reproducible with the commands at the end. The raw output is in `results/` and `validation/`.
+Seven tests, all reproducible with the commands at the end. The raw output is in `results/` and `validation/`.
 
 ## 0. Real users: does it take someone from symptom to fix?
 
@@ -26,11 +26,15 @@ I took 40 random tool-call issues from vLLM and SGLang, read each one, and label
 
 Per-issue table and examples: [validation/user_sample_scoring.md](../validation/user_sample_scoring.md). The users' outputs are in `validation/user_outputs/`.
 
-## 1. Real model outputs: 43 issues that post the model's exact output
+## 0b. A fresh blind sample: 30 reports the tool had never seen
 
-`validation/real/corpus.py` holds 43 tool-call issues from vLLM and SGLang that post the model's exact raw output, with the reporter's parser, tools and reasoning settings. `toolcall-check --output` ran on each, on the reporter's engine version or the nearest one available, and on a version with the fix where there is one (58 runs on vLLM 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23). I read each issue and graded whether the verdict names the reported problem.
+Section 0's 40 reports drove the first fixes, so its score could flatter the tool. A second sample of 30 was drawn at random (seed 2026) from the 384 vLLM and SGLang tool-call issues not used anywhere before, and scored the same way. Of the 19 in scope, the tool solved 3 at first. The misses drove this round of fixes: a verdict for tool calls written inside unfinished thinking, request contract checks in `--server` and `watch`, empty streamed arguments, the Olmo 3 format, and three driver crashes. After them it solves **8 of 19, each verified**, for example vllm#53255 reproduced exactly on vLLM 0.27.1's real server. 9 more are covered but not verifiable here, and 2 are not covered. Details: [validation/fresh/SCORE.md](../validation/fresh/SCORE.md).
 
-**42 of 43 pass.** The verdicts include the wrong parser (vllm#17161, sglang#26790), a stripped start marker (vllm#16190), a dropped parameter (vllm#57699), quoted markup turned into a call (vllm#57541), a stray special token inside a call (vllm#69190), duplicate JSON keys (sglang#52878) and calls lost only when several tokens share a delta (vllm#48347, sglang#37634). The miss, sglang#35564, feeds single characters, splitting inside words, which no tokenizer does; toolcall-check only cuts where a tokenizer can. Per-issue verdicts: [validation/real/SCORE.md](../validation/real/SCORE.md).
+## 1. Real model outputs: 44 issues that post the model's exact output
+
+`validation/real/corpus.py` holds 44 tool-call issues from vLLM and SGLang that post the model's exact raw output, with the reporter's parser, tools and reasoning settings. `toolcall-check --output` ran on each, on the reporter's engine version or the nearest one available, and on a version with the fix where there is one (60 runs on vLLM 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23). I read each issue and graded whether the verdict names the reported problem.
+
+**43 of 44 pass.** The verdicts include the wrong parser (vllm#17161, sglang#26790), a stripped start marker (vllm#16190), a dropped parameter (vllm#57699), quoted markup turned into a call (vllm#57541), a stray special token inside a call (vllm#69190), duplicate JSON keys (sglang#52878) and calls lost only when several tokens share a delta (vllm#48347, sglang#37634). The miss, sglang#35564, feeds single characters, splitting inside words, which no tokenizer does; toolcall-check only cuts where a tokenizer can. Per-issue verdicts: [validation/real/SCORE.md](../validation/real/SCORE.md).
 
 ## 2. `--server` against vLLM's real server
 

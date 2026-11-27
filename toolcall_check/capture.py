@@ -89,8 +89,8 @@ def capture(base, request, api_key=None, model=None):
 def server_result(resp):
     """What the server returned to the client (non-streaming), in the shape the diagnosis uses."""
     msg = ((resp.get("choices") or [{}])[0]).get("message") or {}
-    calls = [{"name": (c.get("function") or {}).get("name"), "arguments": (c.get("function") or {}).get("arguments")}
-             for c in msg.get("tool_calls") or []]
+    calls = [{"name": (c.get("function") or {}).get("name"), "arguments": (c.get("function") or {}).get("arguments"),
+              "id": c.get("id")} for c in msg.get("tool_calls") or []]
     return {"content": msg.get("content"), "reasoning": msg.get("reasoning_content", msg.get("reasoning")),
             "calls": calls, "finish_reason": ((resp.get("choices") or [{}])[0]).get("finish_reason")}
 
@@ -131,7 +131,8 @@ def capture_stream(base, request, api_key=None, model=None, token_ids=True):
             for tc in d.get("tool_calls") or []:
                 i = tc.get("index", len(calls))
                 while len(calls) <= i:
-                    calls.append({"name": None, "arguments": ""})
+                    calls.append({"name": None, "arguments": "", "id": None})
+                calls[i]["id"] = calls[i]["id"] or tc.get("id")
                 f = tc.get("function") or {}
                 calls[i]["name"] = (calls[i]["name"] or "") + f["name"] if f.get("name") else calls[i]["name"]  # clients concatenate, as the openai SDK does
                 calls[i]["arguments"] += f.get("arguments") or ""

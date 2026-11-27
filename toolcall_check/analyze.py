@@ -31,6 +31,14 @@ def contract(request, got):
             except ValueError:
                 out.append(f"the forced call `{c.get('name')}` has arguments that are not valid JSON: "
                            f"{(c.get('arguments') or '')[:60]!r}")
+    ids = [c.get("id") for c in calls]
+    if calls and "id" in calls[0]:  # captured from the server, which assigns ids
+        missing = [c.get("name") for c in calls if not c.get("id")]
+        if missing:
+            out.append("tool call(s) " + ", ".join(f"`{n}`" for n in missing) + " came back without an `id`, so the "
+                       "client can't match the tool result to the call")
+        elif len(set(ids)) < len(ids):
+            out.append("several tool calls share one `id`, so the client can't tell their results apart")
     if fin == "tool_calls" and not calls:
         out.append('`finish_reason` is "tool_calls" but no tool call came back, so clients take the tool branch '
                    'and find nothing to run')
