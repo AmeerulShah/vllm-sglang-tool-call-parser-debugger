@@ -36,6 +36,10 @@ def main(argv=None):
     ap.add_argument("--list", action="store_true", help="list supported parsers")
     ap.add_argument("--out", default="toolcall-check-report", help="directory for reports (markdown + json)")
     ap.add_argument("--output", metavar="FILE", help="check one real model output (raw text, special tokens kept)")
+    ap.add_argument("--response", metavar="FILE",
+                    help='instead of --output: the server\'s JSON response to a request sent with "return_token_ids": '
+                         'true; its token ids are decoded with --tokenizer, keeping special tokens')
+    ap.add_argument("--tokenizer", metavar="MODEL", help="with --response: Hugging Face model id or local path")
     ap.add_argument("--reasoning-parser", metavar="NAME", help="with --output: the reasoning parser your server uses")
     ap.add_argument("--prompt-think", action="store_true",
                     help="with --output: your chat template ends the prompt with <think> (output starts inside thinking)")
@@ -64,6 +68,12 @@ def main(argv=None):
     logging.disable(logging.CRITICAL)  # parsers log swallowed exceptions; the report covers them
 
     version = engine.version()
+    if a.response:
+        from .capture import raw_output_from_response
+        text = raw_output_from_response(json.load(open(a.response)), a.tokenizer)
+        a.output = os.path.join(a.out, "raw-output.txt")
+        os.makedirs(a.out, exist_ok=True)
+        open(a.output, "w", encoding="utf-8").write(text)
     if a.output:
         from .diagnose import diagnose, to_markdown as diag_md
         if len(parsers) != 1:

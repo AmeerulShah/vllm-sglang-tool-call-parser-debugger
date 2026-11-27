@@ -1,44 +1,62 @@
 # toolcall-check
 
-**For teams serving open models with tool calling on vLLM or SGLang: toolcall-check tells you, in one command and without a GPU, whether your engine version returns the tool calls your model actually wrote, including when it streams several tokens at a time.**
+**For teams serving open models with tool calling on vLLM or SGLang: toolcall-check tells you, in one command and without a GPU, why your agent's tool calls come back wrong, and what to do about it.**
 
 ```bash
-pip install toolcall-check            # next to the vLLM or SGLang you run
+pip install toolcall-check     # next to the vLLM or SGLang you run
+
+# My agent misbehaves: check the model's real output against my parser
+toolcall-check --engine vllm --parser qwen3_coder --output raw.txt
+#   or straight from a response to a request sent with "return_token_ids": true
+toolcall-check --engine vllm --parser qwen3_coder --response resp.json --tokenizer Qwen/Qwen3-Coder-30B-A3B-Instruct
+
+# Before upgrading the engine: is tool calling right for my parser, streaming included?
 toolcall-check --engine vllm --parser deepseek_v31
-toolcall-check --engine sglang --all  # every supported parser, one table
+toolcall-check --engine sglang --all
 ```
 
 ## Why
 
-Agents break when the server mangles a tool call: a call silently dropped, arguments that are not valid JSON, the user's text cut off. In 61,576 issues across 10 serving projects, these parser bugs are the fastest-growing user problem: 4 issues per half-year in early 2024, 292 in late 2026, 778 in total. Most appear only when the server sends several tokens in one stream delta (speculative decoding, MTP, `stream_interval`, async scheduling), which the engines' own tests rarely cover: they stream one token at a time.
+Agents break when the server mangles a tool call: a call is silently dropped, the arguments are not valid JSON, the thinking leaks into the answer, or the text is cut off. Across 61,576 issues in 10 serving projects, this is the fastest-growing user problem: 4 issues per half-year in early 2024, 292 in late 2026, 778 in total. Many of these bugs appear only when the server sends several tokens in one stream delta (speculative decoding, MTP, `stream_interval`, async scheduling). The engines' own tests rarely cover that case, because they stream one token at a time.
 
 ## What it does
 
-1. Writes each test case in the model's real output format: Qwen3 and Hermes, Qwen3-Coder, DeepSeek V3 and V3.1, Kimi K2, GLM-4.5 and 4.7, MiniMax-M2, Gemma 4, Mistral, Llama 3, and pythonic.
-2. Feeds it to **the engine's own parser code, called the way that version's server calls it**. Non-streaming, it runs once. Streaming, it runs under 27 ways of splitting the output into deltas.
-3. Cuts the text only where the model's real tokenizer can. The cuts come from the model's own pre-tokenizer, or from its real tokenizer for Mistral, so every failure is one the model can produce.
-4. Checks what a client receives: every call, name, argument and character of text.
-5. Shrinks each failure to the exact tokens that must share a delta to trigger it, and writes a report a maintainer can act on: model output, deltas, expected and actual result.
+**`--output`: your own output.** Give it the raw text your model produced, with special tokens kept, and the parser your server uses. The easiest way to get that text: send the failing request again with `"return_token_ids": true`, save the response, and pass it as `--response resp.json --tokenizer <model>`. The tool tells you which of these it is, with the fix:
+- The parser loses part of your output: a call, a parameter or text, with or without streaming.
+- Streaming changes the result. You get the exact tokens that trigger it, and the workaround (`"stream": false`, or `--stream-interval 1` without speculative decoding).
+- The output is in another model family's format, so you should serve with `--tool-call-parser X` instead.
+- The call's start marker was stripped, so you should send `"skip_special_tokens": false`.
+- The model wrote no tool call at all. That's a prompt or model issue, not the server.
 
-Black-box checkers such as toolcall-conformance query a running server with a live model and take whatever chunking the model happens to produce. toolcall-check needs neither a GPU nor a model, tries every stream split on purpose, and names the exact tokens that trigger each failure.
+Add `--reasoning-parser` to check where the thinking ends.
 
-## What it found
+**`--parser` / `--all`: your engine version.** It runs test cases written in each model's real format through the engine's own parser code, the way that version's server calls it. Each case runs once without streaming and under 27 ways of splitting the stream. Every failure is shrunk to the tokens that trigger it, and the report includes the workaround.
 
-| | Result |
+**Why the results hold:**
+- Text is cut only where the model's real tokenizer cuts it.
+- Each marker is kept or dropped exactly as the model's tokenizer does.
+- Each engine version is driven along its own serving code path.
+
+Black-box checkers such as toolcall-conformance query a running server with a live model. They need a GPU, they get whatever chunking the model happens to produce, and they can't say which tokens caused a failure.
+
+## Results
+
+| Test | Result |
 |---|---|
-| Bugs users reported, replayed exactly | 15 of 15 fail on the affected versions, 14 with the exact reported symptom; the fixed ones pass on the versions that fixed them |
-| The same bugs, found blind by toolcall-check's own test cases | 16 of 16, on the right versions |
-| Issue-tracker state that is wrong | 4 closed SGLang issues still reproduce on 0.5.23 (3 were closed by a stale bot). 3 open vLLM issues are already fixed in 0.34.0 |
-| Not yet reported (vLLM 0.34.0) | DeepSeek V3/V3.1 cut the text next to a tool call (the same bug is open in SGLang as #42136). Mistral v11+ still puts trailing text into the arguments when streaming, after #48975 fixed only the non-streaming case |
+| 40 random real user reports (tool-call issues in vLLM and SGLang) | Cause and fix found for 8, verified on the users' own outputs (vs. 2 before `--output` and reasoning checks); 7 more covered but not verifiable here (no raw output posted, or a version older than 0.20); 10 are outside what a parser check can see (request handling, GPU-side corruption) |
+| Reported bugs, replayed exactly | 15 of 15 fail on the affected versions (14 with the exact reported symptom) and pass on the versions that fixed them |
+| The same bugs, found blind by the tool's own cases | 16 of 16, on the right versions |
+| Issue-tracker corrections | 4 closed SGLang issues still reproduce on 0.5.23. 3 open vLLM issues are already fixed in 0.34.0 |
+| Not yet reported (vLLM 0.34.0) | DeepSeek V3/V3.1 cut the text next to a tool call. Mistral v11+ puts trailing text into the arguments when streaming |
 
-Proof and raw output: [docs/VALIDATION.md](docs/VALIDATION.md). Compatibility matrix (engine version × parser): [docs/MATRIX.md](docs/MATRIX.md).
+Details: [docs/VALIDATION.md](docs/VALIDATION.md), [validation/user_sample_scoring.md](validation/user_sample_scoring.md). Which parser works on which version: [docs/MATRIX.md](docs/MATRIX.md).
 
 ## Supported
 
-- vLLM: tested on 0.20.2, 0.30.0 and 0.34.0. Each version's own server path is followed.
-- SGLang: tested on 0.5.23.
-- 13 parsers: `hermes`, `qwen3_coder`, `deepseek_v3`, `deepseek_v31`, `kimi_k2`, `glm45`, `glm47`, `minimax_m2`, `gemma4`, `mistral` (v11+ and pre-v11 tokenizers), `llama3_json`, `pythonic`.
+- **Engines:** vLLM (tested on 0.20.2, 0.30.0 and 0.34.0) and SGLang (tested on 0.5.23).
+- **Tool parsers:** `hermes`, `qwen3_coder`, `deepseek_v3`, `deepseek_v31`, `deepseek_v32`, `deepseek_v4`, `kimi_k2`, `glm45`, `glm47`, `minimax_m2`, `gemma4`, `mistral` (v11+ and pre-v11), `llama3_json`, `pythonic`, `jamba`, `internlm`.
+- **Reasoning + tool pairs:** `qwen3+hermes`, `qwen3+qwen3_coder`, `deepseek_v3+deepseek_v31`, `glm45+glm45`, `glm47+glm47`.
 
-Exit code 0 means every check passed, which makes it usable as a CI gate before an engine upgrade.
+Exit code 0 means everything passed, so it works as a CI gate before an engine upgrade.
 
 License: Apache-2.0.
