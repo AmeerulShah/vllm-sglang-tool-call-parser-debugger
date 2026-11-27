@@ -79,7 +79,9 @@ def run(a, engine, version, server):
                                                 multi=multi, reasoning_parser=a.reasoning_parser)
                 stats["checked"] += 1
                 got = stream_got or server_got or {}
-                if code == 0:
+                if r is None and code == 1:  # plain text: the model chose not to call a tool
+                    print(f"· #{n} no tool call: the model answered in text", flush=True)
+                elif code == 0:
                     print(GREEN("✓") + f" #{n} {calls_line(got.get('calls'), got.get('content'))}", flush=True)
                 elif code == 2:
                     print(f"· #{n} not checked: {term}", flush=True)

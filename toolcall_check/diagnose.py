@@ -269,8 +269,13 @@ def diagnose(engine, fmt, text, tools=None):
     else:
         r["verdict"] = (f"The {name} parser handles this output correctly, with and without streaming, under all "
                         f"{len(STRATEGIES)} delta splits.")
-        r["advice"].append("If your client still sees a problem, look at the request (tool_choice, chat template) "
-                           "or the client, not the parser.")
+        if not exp["calls"] and not exp.get("quoted"):
+            r["verdict"] += " The model wrote no tool call here, only text."
+            r["advice"].append("If you expected a tool call, the cause is the prompt, the chat template or the "
+                               "model: check that the template renders your tools, or try `tool_choice: \"required\"`.")
+        else:
+            r["advice"].append("If your client still sees a problem, look at the request (tool_choice, chat "
+                               "template) or the client, not the parser.")
     return r
 
 
@@ -560,8 +565,13 @@ def _legacy_diagnose(engine, fmt, text, tools, found, r):
     else:
         r["verdict"] = (f"The {name} parser handles this output correctly, with and without streaming, under all "
                         f"{len(STRATEGIES)} delta splits.")
-        r["advice"].append("If your client still sees a problem, look at the request (tool_choice, chat template) "
-                           "or the client, not the parser.")
+        if not exp["calls"] and not exp.get("quoted"):
+            r["verdict"] += " The model wrote no tool call here, only text."
+            r["advice"].append("If you expected a tool call, the cause is the prompt, the chat template or the "
+                               "model: check that the template renders your tools, or try `tool_choice: \"required\"`.")
+        else:
+            r["advice"].append("If your client still sees a problem, look at the request (tool_choice, chat "
+                               "template) or the client, not the parser.")
     return r
 
 

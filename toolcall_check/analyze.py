@@ -25,6 +25,13 @@ def analyze(engine, engine_name, version, text, *, out, parser=None, tools=None,
     notes = list(notes or [])
     request = request or {}
     fmt, note = resolve_parser(engine, parser, text)
+    if note == "plain-text":
+        short = " ".join(text.split())
+        return 1, None, (f"✗ The model wrote no tool call: its output is plain text (\"{short[:80]}"
+                         f"{'...' if len(short) > 80 else ''}\"). The server's parser has nothing to parse, so the "
+                         f"cause is the prompt, the chat template or the model, not the server.\n\nWhat to do:\n"
+                         f"  • Check that the chat template renders your tools (the model's official template).\n"
+                         f"  • Try `tool_choice: \"required\"` to force a call."), None
     if note:
         notes.append(note)
     if not reasoning_parser and any((x or {}).get("reasoning") for x in (server_got, stream_got)) and "</think>" in text:

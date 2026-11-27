@@ -25,6 +25,8 @@ def resolve_parser(engine, name, text=None):
         if text is None:
             return None, None
         fmt = detect_format(engine, text)
+        if not fmt and not any(m in text for f in FORMATS for m in FORMATS[f][1] if len(m) > 2):
+            return None, "plain-text"
         if not fmt:
             sys.exit("Could not tell which tool-call format this output is in. Pass --parser NAME "
                      "(the --tool-call-parser your server uses); see --list.")

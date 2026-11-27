@@ -40,6 +40,17 @@ def _engine(name, server=None):
 
 
 def main(argv=None):
+    import urllib.error
+    try:
+        return _main(argv)
+    except urllib.error.HTTPError as e:
+        body = e.read().decode(errors="replace")[:500]
+        sys.exit(f"The server answered {e.code} to {e.url}: {body}")
+    except urllib.error.URLError as e:
+        sys.exit(f"Can't reach the server: {e.reason}")
+
+
+def _main(argv=None):
     ap = argparse.ArgumentParser(prog="toolcall-check", description=__doc__.splitlines()[0],
                                  epilog="\n".join(__doc__.splitlines()[2:]),
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -79,6 +90,13 @@ def main(argv=None):
         if not a.request and a.command != "watch":
             ap.error("--server needs --request FILE (the chat request that goes wrong), or the watch command")
         server = server_info(a.server, a.api_key)
+        if not server["engine"] and not server["model"]:
+            sys.exit(f"Can't reach a vLLM or SGLang server at {a.server} (no answer on /version, /model_info or "
+                     f"/v1/models). Check the URL and port.")
+        if not server["engine"]:
+            print(f"note: {a.server} answers like an OpenAI-compatible server but not like vLLM or SGLang "
+                  f"(no /version or /model_info). Assuming {a.engine or 'vllm'}; pass --engine if that's wrong.\n",
+                  file=sys.stderr)
         a.engine = a.engine or server["engine"]
         a.parser = a.parser or server["parser"]
         a.reasoning_parser = a.reasoning_parser or server["reasoning_parser"]
