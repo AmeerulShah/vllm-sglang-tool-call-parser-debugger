@@ -28,7 +28,7 @@ Found with toolcall-check, which runs vLLM's parsers under every stream split an
 
 ## 2. Comment on vllm#48975: the streaming path is still affected
 
-> On v0.34.0 the non-streaming path is fixed, but streaming still puts the trailing text into `arguments`, at any delta size, including one token per delta. Model output `[TOOL_CALLS]get_weather[ARGS]{"city": "Paris", "unit": "celsius"}\nI will report back once it returns.` streams arguments `{"city": "Paris", "unit": "celsius"}\nI will report back once it returns.`. Reproduce with `toolcall-check --engine vllm --parser mistral`.
+> On v0.34.0 the non-streaming path is fixed, but streaming still puts the trailing text into `arguments`, at any delta size, including one token per delta. Model output `[TOOL_CALLS]get_weather[ARGS]{"city": "Paris", "unit": "celsius"}\nI will report back once it returns.` streams arguments `{"city": "Paris", "unit": "celsius"}\nI will report back once it returns.`. It also reproduces through vLLM 0.34.0's own OpenAI server with a scripted engine, one token per step: the client receives arguments `{"city": "Paris"}\nI will report back.` and no content. Reproduce with `toolcall-check --engine vllm --parser mistral`.
 
 ---
 

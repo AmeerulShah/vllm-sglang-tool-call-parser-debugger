@@ -70,6 +70,7 @@ def _args(c):
         try:
             a = json.loads(a)
         except (json.JSONDecodeError, ValueError):
+            a = " ".join(a.split())  # invalid JSON: keep it on one line
             return a if len(a) < 80 else a[:77] + "..."
     s = json.dumps(a, ensure_ascii=False)
     return s if len(s) < 80 else s[:77] + "..."
