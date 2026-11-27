@@ -48,4 +48,5 @@ GRADES = {
     "sglang#52878": ("PASS", "streamed arguments repeat the key `command`"),
     "vllm#48347": ("PASS", "call lost when several tokens share a delta"),
     "vllm#60341": ("PASS", "streaming drops the rest of the text"),
+    "vllm#61206": ("PASS", "argument `alpha <think>literal omega` returned, `</think>` dropped (also on vLLM's real server)"),
 }

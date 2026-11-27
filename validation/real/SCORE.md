@@ -2,7 +2,7 @@
 
 Each row is a tool-call issue that posts the model's exact output. `toolcall-check --output` ran on it with the reporter's parser, on the reporter's engine version or the nearest one available (and on a fixed version where there is one). Grade: does the verdict name the problem the issue reports?
 
-**42 of 43 PASS.**
+**43 of 44 PASS.**
 
 | Issue | Parser | Reported problem | Version: verdict | Grade |
 |---|---|---|---|---|
@@ -49,3 +49,4 @@ Each row is a tool-call issue that posts the model's exact output. `toolcall-che
 | [sglang#52878](https://github.com/sgl-project/sglang/issues/52878) | glm47 | repeated parameter: streaming emits duplicate JSON keys | 0.5.23: With streaming, at any delta size, the glm47 parser gets it wrong: call 0 (`preview`) arguments repeat the key(s) `command` (duplicate JSON members; strict clie | PASS: streamed arguments repeat the key `command` |
 | [vllm#48347](https://github.com/vllm-project/vllm/issues/48347) | internlm | text and call in one delta: call lost while streaming | 0.34.0: With streaming, when several tokens share a delta, the internlm parser gets it wrong: the call to `get_weather` is lost (1 written, 0 returned). | PASS: call lost when several tokens share a delta |
 | [vllm#60341](https://github.com/vllm-project/vllm/issues/60341) | internlm | non-plugin action: streaming drops the rest of the text | 0.34.0: With streaming, at any delta size, the internlm parser gets it wrong: your text 'Let me compute that. </action_start/></interpreter/>print(1)</action_end/>' is  | PASS: streaming drops the rest of the text |
+| [vllm#61206](https://github.com/vllm-project/vllm/issues/61206) | qwen3_coder | literal </think> inside a tool argument is dropped | 0.30.0: Without streaming, the qwen3_coder parser gets this output wrong: call 0 (`echo_payload`) arguments are {"text": "alpha <think>literal omega"}, the model wrote <br>0.34.0: Without streaming, the qwen3_coder parser gets this output wrong: call 0 (`echo_payload`) arguments are {"text": "alpha <think>literal omega"}, the model wrote  | PASS: argument `alpha <think>literal omega` returned, `</think>` dropped (also on vLLM's real server) |

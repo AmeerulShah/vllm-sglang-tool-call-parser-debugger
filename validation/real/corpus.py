@@ -161,4 +161,10 @@ CORPUS += [
     dict(issue="vllm#60341", engine="vllm", versions=["0.34.0"], parser="internlm",
          output="Let me compute that. <|action_start|><|interpreter|>print(1)<|action_end|>", tools=[W],
          problem="non-plugin action: streaming drops the rest of the text"),
+    dict(issue="vllm#61206", engine="vllm", versions=["0.30.0", "0.34.0"], parser="qwen3_coder", reasoning_parser="qwen3",
+         prompt_think=True, problem="literal </think> inside a tool argument is dropped",
+         output="Reason.\n</think>\n<tool_call>\n<function=echo_payload>\n<parameter=text>\nalpha <think>literal</think> omega\n"
+                "</parameter>\n</function>\n</tool_call>",
+         tools=[{"type": "function", "function": {"name": "echo_payload", "parameters": {"type": "object",
+                 "properties": {"text": {"type": "string"}}}}}]),
 ]
