@@ -25,7 +25,7 @@ class Accumulator:
     """Rebuilds what a client sees from streamed chunks, and keeps each delta's token ids."""
 
     def __init__(self):
-        self.content, self.reasoning, self.calls, self.chunk_ids = "", "", [], []
+        self.content, self.reasoning, self.calls, self.chunk_ids, self.finish = "", "", [], [], None
 
     def add(self, ev, strip_ids):
         for ch in ev.get("choices") or []:
@@ -34,6 +34,7 @@ class Accumulator:
             ids = ch.pop("token_ids", None) if strip_ids else ch.get("token_ids")
             if ids:
                 self.chunk_ids.append(list(ids))
+            self.finish = ch.get("finish_reason") or self.finish
             d = ch.get("delta") or {}
             self.content += d.get("content") or ""
             self.reasoning += d.get("reasoning_content") or d.get("reasoning") or ""
@@ -47,7 +48,8 @@ class Accumulator:
         return ev
 
     def result(self):
-        return {"content": self.content or None, "reasoning": self.reasoning or None, "calls": self.calls}
+        return {"content": self.content or None, "reasoning": self.reasoning or None, "calls": self.calls,
+                "finish_reason": self.finish}
 
 
 def run(a, engine, version, server):
@@ -79,7 +81,10 @@ def run(a, engine, version, server):
                                                 multi=multi, reasoning_parser=a.reasoning_parser)
                 stats["checked"] += 1
                 got = stream_got or server_got or {}
-                if r is None and code == 1:  # plain text: the model chose not to call a tool
+                if r is None and code == 1 and "broke the request" in term:
+                    stats["problems"] += 1
+                    print("\n" + RED(f"✗ #{n}") + "\n" + term + "\n", flush=True)
+                elif r is None and code == 1:  # plain text: the model chose not to call a tool
                     print(f"· #{n} no tool call: the model answered in text", flush=True)
                 elif code == 0:
                     print(GREEN("✓") + f" #{n} {calls_line(got.get('calls'), got.get('content'))}", flush=True)

@@ -92,7 +92,7 @@ def server_result(resp):
     calls = [{"name": (c.get("function") or {}).get("name"), "arguments": (c.get("function") or {}).get("arguments")}
              for c in msg.get("tool_calls") or []]
     return {"content": msg.get("content"), "reasoning": msg.get("reasoning_content", msg.get("reasoning")),
-            "calls": calls}
+            "calls": calls, "finish_reason": ((resp.get("choices") or [{}])[0]).get("finish_reason")}
 
 
 def _sse(url, payload, api_key=None, timeout=600):
@@ -117,13 +117,14 @@ def capture_stream(base, request, api_key=None, model=None, token_ids=True):
         req["return_token_ids"] = True
     if model and not req.get("model"):
         req["model"] = model
-    content, reasoning, calls, chunk_ids = "", "", [], []
+    content, reasoning, calls, chunk_ids, finish = "", "", [], [], None
     for ev in _sse(base + "/v1/chat/completions", req, api_key):
         for ch in ev.get("choices") or []:
             if ch.get("index", 0) != 0:
                 continue
             if ch.get("token_ids"):
                 chunk_ids.append(list(ch["token_ids"]))
+            finish = ch.get("finish_reason") or finish
             d = ch.get("delta") or {}
             content += d.get("content") or ""
             reasoning += d.get("reasoning_content") or d.get("reasoning") or ""
@@ -134,7 +135,8 @@ def capture_stream(base, request, api_key=None, model=None, token_ids=True):
                 f = tc.get("function") or {}
                 calls[i]["name"] = (calls[i]["name"] or "") + f["name"] if f.get("name") else calls[i]["name"]  # clients concatenate, as the openai SDK does
                 calls[i]["arguments"] += f.get("arguments") or ""
-    return {"content": content or None, "reasoning": reasoning or None, "calls": calls}, chunk_ids
+    return ({"content": content or None, "reasoning": reasoning or None, "calls": calls, "finish_reason": finish},
+            chunk_ids)
 
 
 def detokenize(base, ids, model=None, api_key=None):

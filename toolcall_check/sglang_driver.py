@@ -36,9 +36,12 @@ def _reasoner(markers, stream):
     from sglang.srt.parser.reasoning_parser import ReasoningParser
     req = ChatCompletionRequest(model="m", messages=[{"role": "user", "content": "hi"}],
                                 chat_template_kwargs=OPTS["chat_template_kwargs"], stream=stream)
-    return ReasoningParser(model_type=REASONING_NAMES.get(OPTS["reasoning_parser"], OPTS["reasoning_parser"]),
-                           stream_reasoning=stream, force_reasoning=OPTS["prompt_think"], request=req,
-                           tokenizer=MarkerTokenizer(markers), tool_call_parser_active=True)
+    import inspect
+    kw = dict(model_type=REASONING_NAMES.get(OPTS["reasoning_parser"], OPTS["reasoning_parser"]),
+              stream_reasoning=stream, force_reasoning=OPTS["prompt_think"], request=req,
+              tokenizer=MarkerTokenizer(markers), tool_call_parser_active=True)
+    accepted = inspect.signature(ReasoningParser.__init__).parameters  # older versions take fewer arguments
+    return ReasoningParser(**{k: v for k, v in kw.items() if k in accepted})
 from .util import time_limit
 
 # toolcall-check format -> SGLang --tool-call-parser name

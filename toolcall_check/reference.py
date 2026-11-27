@@ -134,6 +134,30 @@ def read(fmt, text, tools=None):
                     add(0, len(text), ast.unparse(c.func), {k.arg: ast.literal_eval(k.value) for k in c.keywords})
         except Exception:
             pass
+    elif fmt == "olmo3":
+        m = re.search(r"<function_calls>(.*?)(?:</function_calls>|$)", text, re.S)
+        body = m.group(1) if m else text
+        lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
+        parsed = []
+        for ln in lines:
+            try:
+                node = ast.parse(re.sub(r"\b(null|true|false)\b", lambda x: {"null": "None", "true": "True",
+                                                                          "false": "False"}[x.group(1)], ln),
+                                 mode="eval").body
+                if not isinstance(node, ast.Call):
+                    raise ValueError
+                parsed.append((ast.unparse(node.func), {k.arg: ast.literal_eval(k.value) for k in node.keywords}))
+            except Exception:
+                parsed = None
+                break
+        if parsed and (m or lines):
+            start = m.start() if m else 0
+            end = m.end() if m else len(text)
+            for i, (n, a) in enumerate(parsed):
+                if i == 0:
+                    add(start, end, n, a)
+                else:
+                    calls.append({"name": n, "args": a})
     elif fmt == "mistral":
         for m in re.finditer(r"\[TOOL_CALLS\]\s*(" + _NAME + r")\s*(?:\[ARGS\])?", text):
             obj, end = _json_at(text, m.end())

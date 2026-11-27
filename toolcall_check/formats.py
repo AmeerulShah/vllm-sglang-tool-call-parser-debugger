@@ -62,6 +62,24 @@ def pythonic(case):
                                        for c in case.calls) + "]"
 
 
+def _olmo(v):
+    """Olmo 3 writes Python calls but JSON literals: null/true/false."""
+    if v is True: return "true"
+    if v is False: return "false"
+    if v is None: return "null"
+    if isinstance(v, list): return "[" + ", ".join(_olmo(x) for x in v) + "]"
+    if isinstance(v, dict): return "{" + ", ".join(f"{_olmo(k)}: {_olmo(x)}" for k, x in v.items()) + "}"
+    return repr(v) if isinstance(v, str) else repr(v)
+
+
+def olmo3(case):
+    if not case.calls:
+        return case.before
+    return case.before + "<function_calls>\n" + "\n".join(
+        f"{c.name}(" + ", ".join(f"{k}={_olmo(v)}" for k, v in c.args.items()) + ")" for c in case.calls) + \
+        "\n</function_calls>"
+
+
 def deepseek_v3(case):
     if not case.calls:
         return case.before
@@ -178,6 +196,7 @@ FORMATS = {
     "mistral_pre_v11": (mistral_pre_v11, ["[TOOL_CALLS]"]),
     "llama3_json": (llama3_json, ["<|python_tag|>", "<|eom_id|>", "<|eot_id|>"]),
     "pythonic": (pythonic, []),
+    "olmo3": (olmo3, ["<function_calls>", "</function_calls>"]),
     "deepseek_v3": (deepseek_v3, ["<｜tool▁calls▁begin｜>", "<｜tool▁calls▁end｜>", "<｜tool▁call▁begin｜>",
                                   "<｜tool▁call▁end｜>", "<｜tool▁sep｜>"]),
     "deepseek_v31": (deepseek_v31, ["<｜tool▁calls▁begin｜>", "<｜tool▁calls▁end｜>", "<｜tool▁call▁begin｜>",
@@ -202,6 +221,7 @@ PARSER_NAME = {"mistral_pre_v11": "mistral"}
 # Things a format cannot express; cases needing them are skipped.
 CANNOT = {
     "pythonic": {"text-before", "text-after"},      # the call list must be the whole message
+    "olmo3": {"text-before", "text-after"},         # same: the <function_calls> block is the whole message
     "llama3_json": {"text-before", "text-after"},   # same: python_tag JSON is the whole message
     "internlm": {"multi"},                           # InternLM2 makes one call per turn
 }

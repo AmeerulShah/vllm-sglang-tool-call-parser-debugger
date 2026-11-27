@@ -46,8 +46,9 @@ def _prompt_ids(tok):
 
 def make_request(tools, stream):
     kw = {"chat_template_kwargs": OPTS["chat_template_kwargs"]} if OPTS["chat_template_kwargs"] else {}
-    return ChatCompletionRequest(model="m", messages=[{"role": "user", "content": "hi"}], tools=tools,
-                                 tool_choice="auto", stream=stream, **kw)
+    if tools:  # servers reject tool_choice without tools
+        kw.update(tools=tools, tool_choice="auto")
+    return ChatCompletionRequest(model="m", messages=[{"role": "user", "content": "hi"}], stream=stream, **kw)
 
 
 def build(parser_name, markers, reasoning_parser=None):

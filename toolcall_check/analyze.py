@@ -5,6 +5,38 @@ import json
 import os
 
 
+def contract(request, got):
+    """What the request promised about tool calls, checked against what the client received."""
+    if not got:
+        return []
+    tc, calls, fin = request.get("tool_choice"), got.get("calls") or [], got.get("finish_reason")
+    names = [c.get("name") for c in calls]
+    out = []
+    if tc == "required" and not calls:
+        out.append('`tool_choice: "required"` was not enforced: the server returned no tool call')
+    elif isinstance(tc, dict):
+        want = (tc.get("function") or tc).get("name")
+        if not calls:
+            out.append(f"`tool_choice` names `{want}`, but the server returned no tool call")
+        elif any(n != want for n in names):
+            out.append(f"`tool_choice` names `{want}`, but the server returned "
+                       + ", ".join(f"`{n}`" for n in names if n != want))
+    elif tc == "none" and calls:
+        out.append('`tool_choice: "none"`, but the server returned tool call(s) ' + ", ".join(f"`{n}`" for n in names))
+    if tc == "required" or isinstance(tc, dict):  # forced calls bypass the parser: check what came back
+        import json as _json
+        for c in calls:
+            try:
+                _json.loads(c.get("arguments") or "")
+            except ValueError:
+                out.append(f"the forced call `{c.get('name')}` has arguments that are not valid JSON: "
+                           f"{(c.get('arguments') or '')[:60]!r}")
+    if fin == "tool_calls" and not calls:
+        out.append('`finish_reason` is "tool_calls" but no tool call came back, so clients take the tool branch '
+                   'and find nothing to run')
+    return out
+
+
 def replay_deltas(engine, fmt, text, tools, chunks, exp):
     """Replay the parser with the server's own delta boundaries."""
     from .diagnose import _markers, _safe, compare_expected, configure
@@ -24,9 +56,17 @@ def analyze(engine, engine_name, version, text, *, out, parser=None, tools=None,
     from .ui import resolve_parser, summary
     notes = list(notes or [])
     request = request or {}
+    broken = list(dict.fromkeys(contract(request, server_got) + contract(request, stream_got)))
+    contract_text = ("\n".join(["✗ The server broke the request's tool-call contract:"] + [f"  • {b}" for b in broken]
+                                + ["", "This is request handling (constrained decoding or response assembly), not the "
+                                   "tool parser. Report it upstream with your request and the raw output saved here."])
+                     if broken else "")
     fmt, note = resolve_parser(engine, parser, text)
     if note == "plain-text":
         short = " ".join(text.split())
+        if broken:
+            return 1, None, contract_text + f"\n\nThe model's raw output is plain text (\"{short[:80]}\"): the call " \
+                                            f"was never forced.", None
         return 1, None, (f"✗ The model wrote no tool call: its output is plain text (\"{short[:80]}"
                          f"{'...' if len(short) > 80 else ''}\"). The server's parser has nothing to parse, so the "
                          f"cause is the prompt, the chat template or the model, not the server.\n\nWhat to do:\n"
@@ -50,11 +90,14 @@ def analyze(engine, engine_name, version, text, *, out, parser=None, tools=None,
                                    chat_template_kwargs=request.get("chat_template_kwargs"))
     tc = request.get("tool_choice")
     if hasattr(engine, "parser_used") and not engine.parser_used(fmt, tc):
-        msg = (f"With tool_choice {json.dumps(tc)}, {engine_name} {version} does not run the "
-               f"{engine.parser_name(fmt)} parser: it constrains the output and reads the calls itself. This check "
-               f"covers the tool-call parser, so it does not apply to this request.")
-        return 2, None, msg, None
+        msg = ('With `tool_choice: "none"` the server parses no tool calls, and none came back: nothing is wrong '
+               "here." if tc == "none" else
+               f"With tool_choice {json.dumps(tc)}, {engine_name} {version} does not run the "
+               f"{engine.parser_name(fmt)} parser: it constrains the output and reads the calls itself. The server "
+               f"honoured the tool_choice, and the parser check does not apply.")
+        return (1, None, contract_text, None) if broken else (2, None, msg, None)
     r = diagnose(engine, fmt, text, tools)
+    r["contract"] = broken
     r["reasoning_parser"] = reasoning_parser
     exp = r.get("expected")
     server_diff = stream_diff = exact = None
@@ -76,8 +119,8 @@ def analyze(engine, engine_name, version, text, *, out, parser=None, tools=None,
     term = md if markdown else summary(r, engine_name=engine_name, version=version, server=server,
                                        server_got=server_got, server_diff=server_diff, notes=notes,
                                        stream_got=stream_got, stream_diff=stream_diff, exact=exact,
-                                       report=os.path.abspath(base + ".md"))
-    bad = server_diff or stream_diff or (exact and exact["diff"])
+                                       report=os.path.abspath(base + ".md"), contract=broken)
+    bad = server_diff or stream_diff or (exact and exact["diff"]) or broken
     code = 0 if "handles this output correctly" in r["verdict"] and not bad else 1
     r["_server_diff"], r["_stream_diff"] = server_diff, stream_diff
     return code, r, term, base + ".md"

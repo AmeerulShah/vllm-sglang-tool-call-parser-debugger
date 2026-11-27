@@ -78,3 +78,28 @@ def test_vllm_streaming_exact_deltas(cli, tmp_path):
     assert "Your server streamed:" in r.stdout and "wrong" in r.stdout
     assert "Replay, your 3 deltas:" in r.stdout
     assert "the parser causes it" in r.stdout, r.stdout
+
+
+def test_contract_required_not_enforced(cli, tmp_path):
+    # vllm#53255: tool_choice "required", the model answers in text, finish_reason still says tool_calls.
+    msg = {"role": "assistant", "content": "Hello! How can I help?"}
+    srv, url, _ = serve("vllm", "Hello! How can I help?", msg, version="0.34.0")
+    srv.RequestHandlerClass.finish = "tool_calls"
+    req = tmp_path / "req.json"
+    req.write_text(json.dumps(dict(REQUEST, tool_choice="required")))
+    try:
+        r = cli("vllm", "--server", url, "--request", str(req), "--parser", "hermes", "--out", str(tmp_path / "o"))
+    finally:
+        srv.shutdown()
+    assert r.returncode == 1
+    assert '`tool_choice: "required"` was not enforced' in r.stdout
+    assert '`finish_reason` is "tool_calls"' in r.stdout
+    assert "try `tool_choice" not in r.stdout.lower()
+
+
+def test_call_inside_unclosed_thinking(cli, tmp_path):
+    # sglang#14433 / vllm#36654: the call sits inside thinking that never ends.
+    out = tmp_path / "raw.txt"
+    out.write_text('<think>Let me check.\n<tool_call>\n{"name": "get_weather", "arguments": {"city": "Paris"}}\n</tool_call>')
+    r = cli("vllm", "--output", str(out), "--parser", "hermes", "--reasoning-parser", "qwen3", "--out", str(tmp_path / "o"))
+    assert "inside its thinking and never closed" in r.stdout, r.stdout + r.stderr

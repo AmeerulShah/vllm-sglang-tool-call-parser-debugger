@@ -109,6 +109,7 @@ _NAME_PATTERNS = [
     r'<tool_call>([A-Za-z_][\w.\-]*)\s*</tool_call>',  # GLM, no arguments
     r'\[TOOL_CALLS\]([A-Za-z_][\w.\-]*)',             # Mistral v11
     r'[\[,]\s*([A-Za-z_][\w.]*)\(',                    # pythonic
+    r'(?:<function_calls>|\n)\s*([A-Za-z_][\w.]*)\(',     # Olmo 3
 ]
 
 
@@ -135,7 +136,7 @@ def recognize(engine, text, tools=None):
     if tools:
         return one_pass(tools), tools
     # Servers only parse calls when the request declares tools, so declare every name that could be one.
-    t = _tools_for(candidate_names(text))
+    t = _tools_for(candidate_names(text)) or None  # servers reject an empty tools list
     return one_pass(t), t
 
 
@@ -160,6 +161,8 @@ def diagnose(engine, fmt, text, tools=None):
     """Returns a dict with a verdict, advice and the evidence behind them."""
     from .reference import read
     _detect_extra(text)
+    if getattr(engine, "OPTS", {}).get("reasoning_parser"):  # reasoning parsers look up both think tokens
+        _EXTRA["markers"] = sorted(set(_EXTRA["markers"]) | {"<think>", "</think>"})
     markers = _markers(fmt)
     name = engine.parser_name(fmt)
     user_tools = tools
@@ -171,7 +174,9 @@ def diagnose(engine, fmt, text, tools=None):
     r = {"parser": name, "format": fmt, "non_streaming": ns, "crash": crash, "streaming": [], "verdict": "",
          "advice": [], "other_parsers_that_find_calls": alt, "expected": None}
     if crash:
-        r["verdict"] = f"The {name} parser crashes on this output without streaming: {crash}"
+        r["verdict"] = (f"The {name} parser hangs on this output without streaming: {str(crash).split(' (hang)')[0].replace('crash: Timeout: ', '')}. "
+                        f"A worker stuck like this blocks other requests too." if "Timeout" in str(crash) else
+                        f"The {name} parser crashes on this output without streaming: {crash}")
         r["advice"].append("Report it upstream with this report attached; it holds your output.")
         return r
 
@@ -179,6 +184,18 @@ def diagnose(engine, fmt, text, tools=None):
     r["expected"] = exp
     if exp is None:
         return _legacy_diagnose(engine, fmt, text, tools, found, r)
+
+    if exp.get("calls_in_thinking"):
+        wrote = ", ".join(f"`{c['name']}`" for c in exp["calls_in_thinking"])
+        rpn = engine.OPTS["reasoning_parser"]
+        r["verdict"] = (f"The model wrote a tool call ({wrote}) inside its thinking and never closed the thinking with "
+                        f"</think>, so the {rpn} reasoning parser returns all of it as reasoning_content and no tool call "
+                        f"reaches the client. The server follows the model's format here: the cause is the model or the "
+                        f"chat template, not the {name} parser.")
+        r["advice"] += ["Use the model's official chat template: thinking has to end with </think> before a tool call.",
+                        "For tool-calling turns, try turning thinking off (`chat_template_kwargs: {\"enable_thinking\": "
+                        "false}`), and check that `max_tokens` doesn't cut the thinking short."]
+        return r
 
     family = {m for m in FORMATS[fmt][1] if len(m) > 2}
     same_family = [a for a in alt if family & {m for m in FORMATS[a][1] if len(m) > 2}]
@@ -269,7 +286,8 @@ def diagnose(engine, fmt, text, tools=None):
         r["verdict"] = (f"The {name} parser handles this output correctly, with and without streaming, under all "
                         f"{len(STRATEGIES)} delta splits.")
         if not exp["calls"] and not exp.get("quoted"):
-            r["verdict"] += " The model wrote no tool call here, only text."
+            r["verdict"] += (" The model wrote no tool call here, only thinking." if exp.get("reasoning") and
+                             not _norm(exp.get("content")) else " The model wrote no tool call here, only text.")
             r["advice"].append("If you expected a tool call, the cause is the prompt, the chat template or the "
                                "model: check that the template renders your tools, or try `tool_choice: \"required\"`.")
         else:
@@ -281,8 +299,18 @@ def diagnose(engine, fmt, text, tools=None):
 def expected(engine, fmt, text, tools):
     """What a correct server returns for this output: calls, content and (if a reasoning parser is set) reasoning."""
     from .reference import read
-    rp = getattr(engine, "OPTS", {}).get("reasoning_parser")
+    opts = getattr(engine, "OPTS", {})
+    rp = opts.get("reasoning_parser")
     thinking, body = None, text
+    if rp and "</think>" not in text and (text.lstrip().startswith("<think>") or opts.get("prompt_think")):
+        # The thinking never ends: everything is reasoning, including any tool call written inside it.
+        thinking = text.replace("<think>", "", 1)
+        inside = read(fmt, thinking, tools)
+        if rp and "append_think" in rp:
+            return {"calls": [], "content": text, "reasoning": "", "quoted": 0,
+                    "calls_in_thinking": inside["calls"] if inside else []}
+        return {"calls": [], "content": "", "reasoning": thinking, "quoted": 0,
+                "calls_in_thinking": inside["calls"] if inside else []}
     if rp and "</think>" in text:
         thinking, body = text.split("</think>", 1)
         thinking = thinking.replace("<think>", "")
@@ -341,6 +369,10 @@ def compare_expected(exp, got, tools):
     for i, (w, h) in enumerate(zip(want, have)):
         if h["name"] != w["name"]:
             issues.append(f"call {i} is named `{h['name']}`, the model wrote `{w['name']}`")
+            continue
+        if not (h.get("arguments") or "").strip():
+            issues.append(f"call {i} (`{w['name']}`) comes back with empty arguments instead of `{{}}`, which "
+                          f"clients can't parse as JSON")
             continue
         try:
             dup = []
@@ -461,7 +493,9 @@ def _legacy_diagnose(engine, fmt, text, tools, found, r):
     alt = r["other_parsers_that_find_calls"]
 
     if crash:
-        r["verdict"] = f"The {name} parser crashes on this output without streaming: {crash}"
+        r["verdict"] = (f"The {name} parser hangs on this output without streaming: {str(crash).split(' (hang)')[0].replace('crash: Timeout: ', '')}. "
+                        f"A worker stuck like this blocks other requests too." if "Timeout" in str(crash) else
+                        f"The {name} parser crashes on this output without streaming: {crash}")
         r["advice"].append("Report it upstream with this output attached (`toolcall-check` wrote it to the report).")
         return r
     leaked = _leaks(FORMATS[fmt][1], ns)
@@ -643,6 +677,8 @@ def to_markdown(engine_name, version, r, text):
 
     L = [f"# Tool-call parsing: {engine_name} {version}, `--tool-call-parser {r['parser']}`", "",
          f"**{r['verdict']}**", ""]
+    if r.get("contract"):
+        L += ["The server broke the request's tool-call contract:", ""] + [f"- {c}" for c in r["contract"]] + [""]
     if r["advice"]:
         L += ["What to do:", ""] + [f"- {a}" for a in r["advice"]] + [""]
     L += ["## The model's raw output", "", "Decoded with special tokens kept:", "```text", text, "```", ""]

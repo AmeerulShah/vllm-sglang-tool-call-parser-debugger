@@ -52,3 +52,10 @@ def test_plain_text_has_no_calls():
 
 def test_unknown_format_claims_nothing():
     assert read("gemma4", "<|tool_call>call:f{}<tool_call|>") is None
+
+
+def test_olmo3_calls_with_json_literals():
+    r = read("olmo3", '<function_calls>\nget_weather(city="Paris", hot=true)\nget_time(tz=null)\n</function_calls>')
+    assert r["calls"] == [{"name": "get_weather", "args": {"city": "Paris", "hot": True}},
+                          {"name": "get_time", "args": {"tz": None}}]
+    assert read("olmo3", "<p>hello")["calls"] == []

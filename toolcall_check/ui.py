@@ -91,8 +91,9 @@ def _mark(diff, short=False):
 
 
 def summary(r, *, engine_name, version, server=None, server_got=None, server_diff=None, notes=(), report=None,
-            stream_got=None, stream_diff=None, exact=None):
-    ok = "handles this output correctly" in r["verdict"] and not (server_diff or stream_diff or (exact and exact["diff"]))
+            stream_got=None, stream_diff=None, exact=None, contract=()):
+    parser_ok = "handles this output correctly" in r["verdict"]
+    ok = parser_ok and not (server_diff or stream_diff or (exact and exact["diff"])) and not contract
     head = f"toolcall-check · {engine_name} {version} · --tool-call-parser {r['parser']}"
     if server and server.get("version"):
         head += f" · server {server['engine']} {server['version']}"
@@ -109,7 +110,13 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
     root_cause = bool((r.get("expected") or {}).get("format")) or "start marker" in r["verdict"]
     if root_cause:
         confirmed = False
-    if confirmed:
+    if contract:
+        L.append(RED("✗ ") + BOLD("Your server broke the request's tool-call contract: " + "; ".join(contract) + "."))
+        L.append("  " + ("The tool parser itself reads this output correctly, so the cause is request handling "
+                         "(constrained decoding or response assembly)." if parser_ok else DIM("Parser: " + r["verdict"])))
+        r = dict(r, advice=["Report it upstream with your request and this report; it holds the model's raw output."]
+                 + [a for a in r.get("advice", []) if not a.startswith(("If you expected", "If your client"))])
+    elif confirmed:
         who = (f"the {r['reasoning_parser']} reasoning parser" if r.get("reasoning_parser") and
                all(d.startswith("reasoning_content") for d in exact["diff"]) else f"the {r['parser']} parser")
         L.append(RED("✗ ") + BOLD(f"Your server streamed a wrong result, and {who} causes it: "

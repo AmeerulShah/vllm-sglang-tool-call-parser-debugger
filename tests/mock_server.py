@@ -54,7 +54,7 @@ def serve(engine, raw_output, message, version, parser=None, reasoning_parser=No
                 return
             if self.path == "/v1/chat/completions":
                 seen["chat"] = req
-                choice = {"index": 0, "message": message, "finish_reason": "tool_calls"}
+                choice = {"index": 0, "message": message, "finish_reason": getattr(H, "finish", "tool_calls")}
                 if token_ids and req.get("return_token_ids"):
                     choice["token_ids" if engine == "vllm" else "response_token_ids"] = ids
                 return self._send({"choices": [choice]})
