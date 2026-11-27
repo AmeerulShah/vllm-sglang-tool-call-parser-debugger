@@ -112,6 +112,11 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
         others = {e for x in r.get("streaming", []) for e in x["errors"]} - set(exact["diff"])
         if others or r.get("non_streaming_vs_output"):
             L.append("  " + DIM("All splits: " + r["verdict"]))
+    elif (not ok and server_got is not None and not server_diff and stream_got is None
+          and not r.get("non_streaming_vs_output") and r.get("streaming")):
+        L.append(YELLOW("! ") + BOLD("Your server returned this response correctly (no streaming). If you stream "
+                                     "these requests, the same output breaks:"))
+        L.append("  " + r["verdict"])
     elif latent:
         L.append(YELLOW("! ") + BOLD("Your server streamed this response correctly: its deltas did not trigger a "
                                      "parser bug. But the same output breaks under other delta splits:"))
