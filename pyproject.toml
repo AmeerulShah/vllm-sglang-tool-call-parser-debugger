@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "toolcheck"
+version = "0.1.0"
+description = "Check that your LLM serving engine returns the tool calls your model actually made, under every way it streams them."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+dependencies = ["regex"]
+
+[project.optional-dependencies]
+mistral = ["mistral-common[sentencepiece]"]
+
+[project.scripts]
+toolcheck = "toolcheck.cli:main"
+
+[tool.setuptools]
+packages = ["toolcheck"]

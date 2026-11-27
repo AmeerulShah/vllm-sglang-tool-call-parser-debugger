@@ -1,0 +1,65 @@
+"""Test cases: what the model meant, independent of any output format.
+
+Each case targets a failure mode seen in real GitHub issues (see FINDINGS.md):
+text around calls, several calls, nested or tricky arguments, empty arguments.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Call:
+    name: str
+    args: dict
+
+
+@dataclass
+class Case:
+    id: str
+    calls: list[Call]
+    before: str = ""          # content the model writes before the first call
+    after: str = ""           # content after the last call (most formats never have it)
+    reasoning: str = ""       # thinking text, for reasoning-parser runs
+    note: str = ""
+    tags: list[str] = field(default_factory=list)
+
+
+W = Call("get_weather", {"city": "Paris", "unit": "celsius"})
+CASES = [
+    Case("single", [W], note="one call, nothing else"),
+    Case("text-before", [W], before="Let me check the weather for you.", tags=["content"],
+         note="text before the call must stay in content"),
+    Case("text-after", [W], after="I will report back once it returns.", tags=["content"],
+         note="text after the call must stay in content, not leak into arguments"),
+    Case("two-calls", [W, Call("get_time", {"timezone": "Europe/Paris"})], tags=["multi"],
+         note="both calls must come back, in order"),
+    Case("three-calls-text", [W, Call("get_time", {"timezone": "UTC"}), Call("get_weather", {"city": "Tokyo", "unit": "celsius"})],
+         before="Checking three things.", tags=["multi", "content"]),
+    Case("nested-args", [Call("create_event", {"title": "Sync", "attendees": [{"name": "Ana", "email": "ana@x.io"}],
+                                               "options": {"remind": True, "minutes": [5, 30]}})],
+         tags=["args"], note="nested objects and arrays"),
+    Case("negative-and-float", [Call("move", {"dx": -3, "dy": 2.5, "scale": -0.75, "steps": 0})], tags=["args"],
+         note="negative numbers, floats, zero"),
+    Case("unicode-quotes", [Call("search", {"query": "café \"best\" 東京 🍣", "path": "C:\\data\\x"})], tags=["args"],
+         note="unicode, emoji, escaped quotes and backslashes"),
+    Case("empty-args", [Call("list_files", {})], tags=["args"], note="a tool that takes no parameters"),
+    Case("bool-null", [Call("toggle", {"on": False, "label": None, "ids": []})], tags=["args"]),
+    Case("json-looking-text", [W], before="Here is JSON: {\"a\": 1}. Now the call.", tags=["content"],
+         note="braces in prose must not be mistaken for a call"),
+    Case("no-call", [], before="I can answer without tools: it is sunny in Paris.", tags=["content"],
+         note="plain answer, no call"),
+]
+
+TOOLS = [
+    {"type": "function", "function": {"name": n, "description": n, "parameters": {"type": "object", "properties": p}}}
+    for n, p in [
+        ("get_weather", {"city": {"type": "string"}, "unit": {"type": "string"}}),
+        ("get_time", {"timezone": {"type": "string"}}),
+        ("create_event", {"title": {"type": "string"}, "attendees": {"type": "array"}, "options": {"type": "object"}}),
+        ("move", {"dx": {"type": "number"}, "dy": {"type": "number"}, "scale": {"type": "number"}, "steps": {"type": "integer"}}),
+        ("search", {"query": {"type": "string"}, "path": {"type": "string"}}),
+        ("list_files", {}),
+        ("toggle", {"on": {"type": "boolean"}, "label": {"type": ["string", "null"]}, "ids": {"type": "array"}}),
+    ]
+]
