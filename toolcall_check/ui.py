@@ -153,7 +153,27 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
         L += ["", BOLD("What to do:")] + [f"  • {a}" for a in r["advice"]]
     if report:
         L += ["", DIM(f"Full report (ready to attach to an issue): {report}")]
+    if any(a.startswith("Report it upstream") for a in r.get("advice", [])):
+        L.append(DIM("Open the issue: " + issue_url(engine_name, r)))
     return "\n".join(L)
+
+
+def issue_url(engine_name, r):
+    """A new-issue link on the engine's tracker, titled from the verdict; paste the report as the body."""
+    from urllib.parse import quote
+    repo = {"vllm": "vllm-project/vllm", "sglang": "sgl-project/sglang"}.get(engine_name, "vllm-project/vllm")
+    ns_diff, st = r.get("non_streaming_vs_output") or [], r.get("streaming") or []
+    if ns_diff:
+        what = f"{ns_diff[0]} (without streaming)"
+    elif st:
+        what = st[0]["errors"][0] + (" when several tokens share a stream delta" if st[0]["one_token_ok"]
+                                     else " (streaming)")
+    else:
+        what = r["verdict"].split(". ")[0].rstrip(".")
+    what = what.replace("your text", "text").replace("in your output", "written")
+    title = f"[Bug]: {r['parser']} tool parser: {what}"
+    title = title if len(title) <= 160 else title[:157] + "..."
+    return f"https://github.com/{repo}/issues/new?title={quote(title)}"
 
 
 def compare_results(a, b):

@@ -45,11 +45,11 @@ One verdict, with the fix:
 - **Thinking and answer are mixed up** (add `--reasoning-parser`).
 - **The parser is fine.** Then look at the request, the chat template or the client.
 
-Every run also writes a markdown report, ready to attach to an upstream issue.
+Every run also writes a markdown report, ready to attach to an upstream issue, and prints a link that opens the issue on the engine's tracker with a title filled in.
 
 ## Four ways to run it
 
-**1. Against your running server** (`--server URL --request FILE`). toolcall-check reads the engine, version and, on SGLang, the parser from the server. It shows what your server returned next to what the model wrote. If the request streams on vLLM, it also replays the parser with your server's own delta boundaries, and tells you whether that reproduces what your client got. The engine version installed here should match the server's; it warns you if it doesn't. The simplest way is to run it inside the server's container:
+**1. Against your running server** (`--server URL --request FILE`). The request is the JSON body your agent sent; if you don't have it, use `watch` (below), which saves it for every failure. toolcall-check reads the engine, version and, on SGLang, the parser from the server. It shows what your server returned next to what the model wrote. If the request streams on vLLM, it also replays the parser with your server's own delta boundaries, and tells you whether that reproduces what your client got. The engine version installed here should match the server's; it warns you if it doesn't. The simplest way is to run it inside the server's container:
 
 ```bash
 docker exec -i <container> sh -c 'pip install -q toolcall-check && toolcall-check --server http://localhost:8000 --request -' < failing_request.json
