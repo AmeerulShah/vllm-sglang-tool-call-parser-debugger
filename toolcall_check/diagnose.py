@@ -628,6 +628,17 @@ def to_markdown(engine_name, version, r, text):
         L += [f"- {e}" for e in s["errors"]]
         L += [("- Streaming matches your output here." if s["matches_output"] else
                "- Compared with your output: " + "; ".join(s["vs_output"]) + ".")] + [""]
+    for key, title in (("server_returned", "Your server returned (non-streaming)"),
+                       ("server_streamed", "Your server streamed")):
+        if r.get(key) is not None:
+            diff = r.get(key.replace("returned", "vs_output").replace("streamed", "streamed_vs_output")) or []
+            L += [f"## {title}", "", "```json", json.dumps(r[key], ensure_ascii=False, indent=1), "```", "",
+                  ("- Matches your output." if not diff else "- Compared with your output: " + "; ".join(diff) + "."), ""]
+    if r.get("exact_deltas"):
+        x = r["exact_deltas"]
+        L += [f"## Replay with your server's {len(x['deltas'])} deltas", "",
+              ("- Correct." if not x["diff"] else "- " + "; ".join(x["diff"]) + "."), "",
+              "Deltas as your server sent them:", "```json", json.dumps(x["deltas"], ensure_ascii=False, indent=1), "```", ""]
     if r["other_parsers_that_find_calls"]:
         L += ["Other parsers that find tool calls in this output: "
               + ", ".join(f"`{p}`" for p in r["other_parsers_that_find_calls"]), ""]
