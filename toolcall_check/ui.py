@@ -106,19 +106,28 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
               and not r.get("non_streaming_vs_output") and r.get("streaming"))
     confirmed = (stream_got is not None and stream_diff and exact is not None and exact["diff"]
                  and not compare_results(exact["got"], stream_got))
+    causes = list(r.get("causes") or [])
+    main = [c for c in causes if not c.get("note")]
     # A wrong parser or a stripped marker explains everything else: keep that as the headline.
     root_cause = bool((r.get("expected") or {}).get("format")) or "start marker" in r["verdict"]
     if root_cause:
         confirmed = False
-    if contract:
+    crashed = (stream_got is not None and stream_diff and exact is not None and exact["got"] is None
+               and (exact["diff"] or [""])[0].startswith("crash"))
+    if crashed and not contract:
+        L.append(RED("✗ ") + BOLD(f"Your server's stream broke, and replaying its own deltas crashes {engine_name}'s "
+                                  f"code the same way: {exact['diff'][0].removeprefix('crash: ')}."))
+        L.append("  " + DIM("What the client got: " + "; ".join(stream_diff[:2]) + "."))
+    elif contract:
         L.append(RED("✗ ") + BOLD("Your server broke the request's tool-call contract: " + "; ".join(contract) + "."))
         L.append("  " + ("The tool parser itself reads this output correctly, so the cause is request handling "
                          "(constrained decoding or response assembly)." if parser_ok else DIM("Parser: " + r["verdict"])))
         r = dict(r, advice=["Report it upstream with your request and this report; it holds the model's raw output."]
                  + [a for a in r.get("advice", []) if not a.startswith(("If you expected", "If your client"))])
     elif confirmed:
-        who = (f"the {r['reasoning_parser']} reasoning parser" if r.get("reasoning_parser") and
-               all(d.startswith("reasoning_content") for d in exact["diff"]) else f"the {r['parser']} parser")
+        thinking_only = r.get("reasoning_parser") and all(
+            d.startswith("reasoning_content") or ("</think>" in d and "call" not in d) for d in exact["diff"])
+        who = f"the {r['reasoning_parser']} reasoning parser" if thinking_only else f"the {r['parser']} parser"
         L.append(RED("✗ ") + BOLD(f"Your server streamed a wrong result, and {who} causes it: "
                                   + "; ".join(exact["diff"][:2]) + "."))
         others = {e for x in r.get("streaming", []) for e in x["errors"]} - set(exact["diff"])
@@ -133,8 +142,19 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
         L.append(YELLOW("! ") + BOLD("Your server streamed this response correctly: its deltas did not trigger a "
                                      "parser bug. But the same output breaks under other delta splits:"))
         L.append("  " + r["verdict"])
+    elif ok and main:  # nothing is wrong in the server, but a named cause explains what the client got
+        L.append(YELLOW("! ") + BOLD(main[0]["why"]))
+        L.append("  " + DIM(r["verdict"]))
+        causes = causes[1:] if causes and causes[0] is main[0] else [c for c in causes if c is not main[0]]
+    elif parser_ok and (server_diff or stream_diff):  # the parser reads it right, the server still got it wrong
+        d = server_diff or stream_diff
+        L.append(RED("✗ ") + BOLD(f"Your server {'returned' if server_diff else 'streamed'} a wrong result: "
+                                  + "; ".join(d[:2]) + "."))
+        L.append("  " + DIM(f"The {r['parser']} parser reads this output correctly, so the cause is elsewhere."))
     else:
         L.append((GREEN("✓ ") if ok else RED("✗ ")) + BOLD(r["verdict"]))
+    for c in causes:
+        L.append("  " + (YELLOW("Note: ") if c.get("note") else BOLD("Why: ")) + c["why"])
     L.append("")
     exp = r.get("expected")
     ns = r.get("non_streaming") or {}
@@ -155,7 +175,7 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
             L.append("  → The replay gives the same result, so the verdict above explains what your client got."
                      if root_cause else
                      "  → The replay gives the same wrong result: the parser causes it, not the model or the client.")
-        elif server_diff:
+        elif server_diff and not main:
             L.append("  → The replay differs from what your server returned: check that this engine version matches "
                      "the server's.")
     if stream_got is not None:
@@ -169,7 +189,7 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
                      "explains what your client got." if root_cause else
                      "  → The replay of your server's own deltas gives the same wrong result: the parser causes it, "
                      "not the model or the client.")
-        elif stream_diff and not exact["diff"]:
+        elif stream_diff and not exact["diff"] and not main:
             L.append("  → The replay of your server's deltas is correct, so the parser code checked here does not "
                      "explain what your server streamed: check that this engine version matches the server's.")
     if server_got is None:
@@ -199,7 +219,7 @@ def issue_url(engine_name, r):
     else:
         what = r["verdict"].split(". ")[0].rstrip(".")
     what = what.replace("your text", "text")
-    title = f"[Bug]: {r['parser']} tool parser: {what}"
+    title = f"[Bug]: {r.get('component') or r['parser'] + ' tool parser'}: {what}"
     title = title if len(title) <= 160 else title[:157] + "..."
     return f"https://github.com/{repo}/issues/new?title={quote(title)}"
 

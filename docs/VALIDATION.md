@@ -2,6 +2,12 @@
 
 Seven tests, all reproducible with the commands at the end. The raw output is in `results/` and `validation/`.
 
+## The slice: Qwen-format tool calling on vLLM
+
+All 61 vLLM issues from 2026 about Qwen-format tool calls (hermes, qwen3_coder, qwen3_xml, qwen25, qwen3 reasoning) were triaged: 37 are in scope, 14 out of scope (HTTP 400 before generation, crashes under load, GPU generation, chat-template prompts, logprobs, Responses API), 10 about other models ([TRIAGE.md](../validation/slice/TRIAGE.md)). Each in-scope issue runs on vLLM's real server, on the reporter's version, with a scripted model writing the reported output in the reported delta sizes; `toolcall-check --server` then runs as the reporter would.
+
+**36 of 37 solved and verified (97%)**, from 15 before this round; 45 of 45 case-version runs name the reported problem. The one partial is vllm#35800: the reporter's exact symptom does not reproduce on the rebuilt output, but the tool finds a streaming bug in the same place and gives the reporter's own fix. Details: [SCORE.md](../validation/slice/SCORE.md).
+
 ## 0. Real users: does it take someone from symptom to fix?
 
 I took 40 random tool-call issues from vLLM and SGLang, read each one, and labelled its real cause. Then I ran the tool the way that user would.

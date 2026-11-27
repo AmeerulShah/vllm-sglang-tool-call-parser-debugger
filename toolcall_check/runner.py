@@ -89,12 +89,13 @@ class Failure:
     one_token_ok: bool = True
 
 
-def _safe(fn, *a):
+def _safe(fn, *a, **kw):
     try:
-        return fn(*a), None
+        return fn(*a, **kw), None
     except Exception as e:  # a crash is a finding, not a harness error
         tb = traceback.extract_tb(e.__traceback__)[-1]
-        return None, f"crash: {type(e).__name__}: {str(e)[:160]} at {tb.filename.split('/')[-1]}:{tb.lineno}"
+        where = getattr(e, "_where", None) or f"{tb.filename.split('/')[-1]}:{tb.lineno}"
+        return None, f"crash: {type(e).__name__}: {str(e)[:160]} in {where}"
 
 
 def configure(fmt_name):
@@ -181,13 +182,13 @@ def check_reasoning(engine, combo, cases=None, **kw):
     fmt = FORMATS[fmt_name][0]
     fails, runs = [], 0
     for case in cases or REASONING_CASES:
-        engine.set_request_options(reasoning_parser=rp, prompt_think=bool(case.thinking) and placement == "prompt",
+        engine.set_request_options(reasoning_parser=rp, prompt_closed=False, prompt_think=bool(case.thinking) and placement == "prompt",
                                    chat_template_kwargs={"enable_thinking": bool(case.thinking)})
         try:
             f, r = check_parser(engine, fmt_name, cases=[case], render=lambda c: render_reasoning(placement, fmt, c),
                                 extra_markers=THINK, label=combo, **kw)
         finally:
-            engine.set_request_options(reasoning_parser=None, prompt_think=False, chat_template_kwargs=None)
+            engine.set_request_options(reasoning_parser=None, prompt_think=False, prompt_closed=False, chat_template_kwargs=None)
         fails += f
         runs += r
     return fails, runs

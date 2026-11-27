@@ -86,13 +86,33 @@ def capture(base, request, api_key=None, model=None):
     return d.get("prompt", d.get("text")), resp
 
 
+def prompt_state(base, prompt_ids, model=None, api_key=None):
+    """How the rendered prompt leaves the thinking: "open" (the template opened <think>), "closed" (it wrote
+    <think></think>, i.e. thinking off), or None. Read from the end of the prompt ids the server reports."""
+    import re
+    if not prompt_ids:
+        return None
+    try:
+        tail = detokenize(base.rstrip("/").removesuffix("/v1"), list(prompt_ids)[-16:], model, api_key) or ""
+    except Exception:
+        return None
+    tail = tail.rstrip()
+    if re.search(r"</think>$", tail):
+        return "closed"
+    if re.search(r"<think>$", tail):
+        return "open"
+    return None
+
+
 def server_result(resp):
     """What the server returned to the client (non-streaming), in the shape the diagnosis uses."""
     msg = ((resp.get("choices") or [{}])[0]).get("message") or {}
     calls = [{"name": (c.get("function") or {}).get("name"), "arguments": (c.get("function") or {}).get("arguments"),
               "id": c.get("id")} for c in msg.get("tool_calls") or []]
-    return {"content": msg.get("content"), "reasoning": msg.get("reasoning_content", msg.get("reasoning")),
-            "calls": calls, "finish_reason": ((resp.get("choices") or [{}])[0]).get("finish_reason")}
+    return {"content": msg.get("content"), "reasoning": msg.get("reasoning_content") or msg.get("reasoning"),
+            "calls": calls, "finish_reason": ((resp.get("choices") or [{}])[0]).get("finish_reason"),
+            "reasoning_fields": sorted(k for k in ("reasoning", "reasoning_content") if msg.get(k)),
+            "prompt_token_ids": resp.get("prompt_token_ids")}
 
 
 def _sse(url, payload, api_key=None, timeout=600):
@@ -117,8 +137,10 @@ def capture_stream(base, request, api_key=None, model=None, token_ids=True):
         req["return_token_ids"] = True
     if model and not req.get("model"):
         req["model"] = model
-    content, reasoning, calls, chunk_ids, finish = "", "", [], [], None
+    content, reasoning, calls, chunk_ids, finish, fields, prompt_ids = "", "", [], [], None, set(), None
+    counts = {}
     for ev in _sse(base + "/v1/chat/completions", req, api_key):
+        prompt_ids = prompt_ids or ev.get("prompt_token_ids")
         for ch in ev.get("choices") or []:
             if ch.get("index", 0) != 0:
                 continue
@@ -128,16 +150,32 @@ def capture_stream(base, request, api_key=None, model=None, token_ids=True):
             d = ch.get("delta") or {}
             content += d.get("content") or ""
             reasoning += d.get("reasoning_content") or d.get("reasoning") or ""
+            fields |= {k for k in ("reasoning", "reasoning_content") if d.get(k)}
             for tc in d.get("tool_calls") or []:
                 i = tc.get("index", len(calls))
                 while len(calls) <= i:
                     calls.append({"name": None, "arguments": "", "id": None})
+                seen = counts.setdefault(i, {"ids": 0, "type": False, "first_id": None})
+                if seen["first_id"] is None:
+                    seen["first_id"] = bool(tc.get("id"))
+                seen["ids"] += bool(tc.get("id"))
+                seen["type"] |= tc.get("type") == "function"
                 calls[i]["id"] = calls[i]["id"] or tc.get("id")
                 f = tc.get("function") or {}
                 calls[i]["name"] = (calls[i]["name"] or "") + f["name"] if f.get("name") else calls[i]["name"]  # clients concatenate, as the openai SDK does
                 calls[i]["arguments"] += f.get("arguments") or ""
-    return ({"content": content or None, "reasoning": reasoning or None, "calls": calls, "finish_reason": finish},
-            chunk_ids)
+    problems = []  # the same per-call checks the replay keeps
+    for i, c in sorted(counts.items()):
+        if c["ids"] > 1:
+            problems.append(f"call {i}: id sent {c['ids']} times")
+        elif c["ids"] == 0:
+            problems.append(f"call {i}: no id sent")
+        elif not c["first_id"]:
+            problems.append(f"call {i}: id missing from the call's first delta")
+        if not c["type"]:
+            problems.append(f'call {i}: type "function" never sent')
+    return ({"content": content or None, "reasoning": reasoning or None, "calls": calls, "finish_reason": finish,
+             "reasoning_fields": sorted(fields), "prompt_token_ids": prompt_ids, "problems": problems}, chunk_ids)
 
 
 def detokenize(base, ids, model=None, api_key=None):
@@ -159,3 +197,25 @@ def delta_texts(base, chunk_ids, model=None, api_key=None):
         out.append(cur[len(prev):])
         prev = cur
     return [t for t in out if t]
+
+
+def stop_hold(request):
+    """vLLM holds back the last len(longest stop string) - 1 characters of the text until the end of the
+    stream, so each delta's text lags its token ids (the output processor's stop-string buffer)."""
+    stops = request.get("stop") or []
+    stops = [stops] if isinstance(stops, str) else [x for x in stops if x]
+    if not stops or request.get("include_stop_str_in_output"):
+        return 0
+    return max(map(len, stops)) - 1
+
+
+def held_texts(chunks, hold):
+    """The delta texts the server's parser saw, given each delta's full text and the stop-string hold."""
+    out, full, sent = [], "", 0
+    for i, c in enumerate(chunks):
+        full += c
+        upto = len(full) if i == len(chunks) - 1 else max(sent, len(full) - hold)
+        out.append(full[sent:upto])
+        sent = upto
+    return out
+

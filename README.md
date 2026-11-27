@@ -1,6 +1,6 @@
 # toolcall-check
 
-**For teams serving open models with tool calling on vLLM or SGLang: toolcall-check tells you, in one command, why your agent's tool calls come back wrong and what to do about it.** It runs your engine's own parser code, so no GPU is needed.
+**For teams running agents on Qwen models served by vLLM: toolcall-check tells you, in one command, why a tool call, its arguments or the thinking came back wrong, and what to change.** It runs your vLLM version's own serving code on your model's raw output, so no GPU is needed. Every 2026 vLLM issue of this kind that it can see is a test case on vLLM's real server ([the slice](validation/slice/SCORE.md)). It also covers 18 other tool-call formats and SGLang.
 
 ```bash
 pip install toolcall-check     # where vLLM or SGLang is installed
@@ -47,7 +47,9 @@ One verdict, with the fix:
 - **The server ignored the request:** `tool_choice` `required`, a named tool or `none` not honoured, `finish_reason` saying `tool_calls` with no call, or calls without ids (`--server` and `watch`).
 - **The model wrote the call inside its thinking** and never closed it, so the reasoning parser keeps it.
 - **Thinking and answer are mixed up** (add `--reasoning-parser`).
-- **The parser is fine.** Then look at the request, the chat template or the client.
+- **The request or template explains it:** the template switched thinking off but `enable_thinking` wasn't sent, `stop` strings break streamed thinking, `tool_choice` `required` after tool results or with several calls, `tool_choice: null`.
+- **The model explains it:** it ended inside its thinking, was cut off by `max_tokens`, or wrote malformed markup (often speculative decoding).
+- **The parser is fine.** Then look at the client (for example, one that reads `reasoning_content` while vLLM sends `reasoning`).
 
 Every run also writes a markdown report, ready to attach to an upstream issue, and prints a link that opens the issue on the engine's tracker with a title filled in.
 
@@ -90,6 +92,7 @@ Black-box checkers such as toolcall-conformance query a live server. They get wh
 
 | Test | Result |
 |---|---|
+| **Qwen on vLLM: every in-scope 2026 issue** (37 of 61; the rest are HTTP 400s, GPU generation, other models), on vLLM's real server and the reporter's version (0.15–0.34) | **36 of 37 solved and verified**, from 15 before this round; 1 partial (workaround found, exact symptom not reproduced) |
 | **30 fresh real reports it had never seen** (blind, random) | Of the 19 in scope: 8 solved and verified (3 before the fixes this test drove), 9 covered but not verifiable here, 2 not covered |
 | `--server` against vLLM's real server (scripted model), on 0.20.2, 0.30.0 and 0.34.0 | 39 of 39 runs right, reasoning included. In every run, the replay equals what the server returned or streamed |
 | Real model outputs from 44 GitHub issues, on the reporters' versions | Verdict names the reported problem in 43; the miss feeds single characters that no tokenizer produces |
@@ -104,7 +107,7 @@ Details: [docs/VALIDATION.md](docs/VALIDATION.md). Which parser works on which v
 
 ## Supported
 
-- **Engines:** vLLM and SGLang. Tested on vLLM 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23.
+- **Engines:** vLLM and SGLang. Tested on vLLM 0.15.1, 0.16.0, 0.17.0, 0.18.1, 0.19.0, 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23.
 - **Tool parsers:** `hermes`, `qwen3_coder`, `qwen3_xml`, `qwen25`, `deepseek_v3`, `deepseek_v31`, `deepseek_v32`, `deepseek_v4`, `kimi_k2`, `glm45`, `glm47`, `minimax_m2`, `gemma4`, `mistral` (v11+ and pre-v11), `llama3_json`, `pythonic`, `olmo3`, `jamba`, `internlm`. SGLang names (`deepseekv31`, `minimax-m2`, …) work too. `toolcall-check list` shows what your installed engine has.
 - **Reasoning + tool pairs:** `qwen3+hermes`, `qwen3+qwen3_coder`, `deepseek_v3+deepseek_v31`, `glm45+glm45`, `glm47+glm47`.
 

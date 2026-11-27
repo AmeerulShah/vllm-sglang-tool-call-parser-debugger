@@ -46,8 +46,11 @@ def main(only):
         subprocess.run([sys.executable, os.path.join(HERE, "mkmodel.py"), model, os.path.join(work, "extra.json")],
                        check=True, capture_output=True)
         json.dump({"text": e["output"], "steps": [3] * 9999}, open(os.path.join(work, "script.json"), "w"))
-        for v in e["versions"]:
-            src = os.environ.get("VLLM_SRC_" + v.replace(".", "_"), SRC.get(v))
+        versions = os.environ.get("CORPUS_VERSIONS", "").split(",") if os.environ.get("CORPUS_VERSIONS") else e["versions"]
+        if os.environ.get("CORPUS_PARSERS") and fmt not in os.environ["CORPUS_PARSERS"].split(","):
+            continue
+        for v in versions:
+            src = os.environ.get("VLLM_SRC_" + v.replace(".", "_"), SRC.get(v)) or f"/home/claude/vsrc/{v}"
             port += 1
             args = [sys.executable, os.path.join(HERE, "realserver.py"), str(port), PARSER_NAME.get(fmt, fmt),
                     os.path.join(work, "script.json")] + ([e["reasoning_parser"]] if e.get("reasoning_parser") else [])

@@ -16,7 +16,7 @@ from .faketok import MarkerTokenizer
 
 # Per-run request context, as in vllm_driver: reasoning parser, whether the template put <think> in the
 # prompt (SGLang's template_manager.force_reasoning), and chat_template_kwargs.
-OPTS = {"reasoning_parser": None, "prompt_think": False, "chat_template_kwargs": None}
+OPTS = {"reasoning_parser": None, "prompt_think": False, "prompt_closed": False, "chat_template_kwargs": None}
 REASONING_NAMES = {"qwen3": "qwen3", "glm45": "glm45", "glm47": "glm45", "deepseek_v3": "deepseek-v3"}
 
 
@@ -112,7 +112,7 @@ def run_nonstream(name, markers, text, tools, reasoning_parser=None):
             "calls": [{"name": c.name, "arguments": c.parameters} for c in items], "problems": []}
 
 
-def run_stream(name, markers, text, tools, split, reasoning_parser=None):
+def run_stream(name, markers, text, tools, split, reasoning_parser=None, texts=None):  # texts: vLLM only
     p = _parser(name, markers, tools)
     groups = split(pieces(markers, text), set(markers))
     content, calls, problems, reasoning = "", {}, [], ""

@@ -8,9 +8,13 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
-def serve(engine, raw_output, message, version, parser=None, reasoning_parser=None, token_ids=True, stream=None):
-    """stream: [(raw_text_of_delta, client_delta), ...] for streamed requests; the raw texts join to raw_output."""
+def serve(engine, raw_output, message, version, parser=None, reasoning_parser=None, token_ids=True, stream=None,
+          prompt_tail=None):
+    """stream: [(raw_text_of_delta, client_delta), ...] for streamed requests; the raw texts join to raw_output.
+    prompt_tail: how the rendered prompt ends (e.g. "<think>\n\n</think>\n\n"), reported as prompt_token_ids."""
     ids = list(range(1000, 1000 + len(raw_output)))  # one fake id per character; /detokenize maps them back
+    prompt = "<|im_start|>assistant\n" + (prompt_tail or "")
+    pids = list(range(100000, 100000 + len(prompt)))
     seen = {}
 
     class H(BaseHTTPRequestHandler):
@@ -57,10 +61,11 @@ def serve(engine, raw_output, message, version, parser=None, reasoning_parser=No
                 choice = {"index": 0, "message": message, "finish_reason": getattr(H, "finish_reason_value", "tool_calls")}
                 if token_ids and req.get("return_token_ids"):
                     choice["token_ids" if engine == "vllm" else "response_token_ids"] = ids
-                return self._send({"choices": [choice]})
+                return self._send({"choices": [choice], **({"prompt_token_ids": pids} if prompt_tail and
+                                                           req.get("return_token_ids") else {})})
             if self.path == "/detokenize":
                 seen["detokenize"] = req
-                text = "".join(raw_output[i - 1000] for i in req["tokens"])
+                text = "".join(prompt[i - 100000] if i >= 100000 else raw_output[i - 1000] for i in req["tokens"])
                 return self._send({"prompt": text} if engine == "vllm" else {"text": text})
             self._send({"detail": "Not Found"}, 404)
 

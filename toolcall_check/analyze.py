@@ -45,20 +45,27 @@ def contract(request, got):
     return out
 
 
-def replay_deltas(engine, fmt, text, tools, chunks, exp):
-    """Replay the parser with the server's own delta boundaries."""
+def _shown(got):
+    return {k: v for k, v in got.items() if k not in ("prompt_token_ids", "reasoning_fields", "problems")}
+
+
+def replay_deltas(engine, fmt, text, tools, chunks, exp, texts=None):
+    """Replay the parser with the server's own delta boundaries (and, with `texts`, the delta texts the
+    server's parser saw when they lag the token ids)."""
     from .diagnose import _markers, _safe, compare_expected, configure
     configure(fmt)
     markers = _markers(fmt)
     groups = [engine.pieces(markers, c) for c in chunks]
-    got, crash = _safe(engine.run_stream, engine.parser_name(fmt), markers, text, tools, lambda p, m: groups)
-    diff = [crash] if crash else (compare_expected(exp, got, tools) if exp else [])
+    kw = {"texts": texts} if texts else {}
+    got, crash = _safe(engine.run_stream, engine.parser_name(fmt), markers, text, tools, lambda p, m: groups, **kw)
+    from .diagnose import shape_issues
+    diff = [crash] if crash else ((compare_expected(exp, got, tools) if exp else []) + shape_issues(got))
     return {"deltas": chunks, "got": got, "diff": diff}
 
 
 def analyze(engine, engine_name, version, text, *, out, parser=None, tools=None, request=None, server=None,
             server_got=None, stream_got=None, chunks=None, multi=0, notes=None, reasoning_parser=None,
-            prompt_think=False, name=None, markdown=False):
+            prompt_think=False, name=None, markdown=False, prompt_state=None, held=None, version_tuple=None):
     """Returns (exit_code, result, terminal_text, report_path). exit 0: correct, 1: a problem, 2: does not apply."""
     from .diagnose import compare_expected, diagnose, to_markdown as diag_md
     from .ui import resolve_parser, summary
@@ -87,14 +94,17 @@ def analyze(engine, engine_name, version, text, *, out, parser=None, tools=None,
         notes.append("your server returned reasoning_content but no --reasoning-parser was given: assuming "
                      "<think>...</think> reasoning (qwen3); pass --reasoning-parser NAME for an exact check")
     if reasoning_parser:
-        auto_think = "</think>" in text and not text.lstrip().startswith("<think>")
-        if auto_think and not prompt_think:
+        closed = prompt_state == "closed" and "<think>" not in text
+        auto_think = not closed and "</think>" in text and not text.lstrip().startswith("<think>")
+        if auto_think and not prompt_think and prompt_state != "open":
             notes.append("the output has </think> without <think>: assuming the chat template opens thinking "
                          "in the prompt")
-        engine.set_request_options(reasoning_parser=reasoning_parser, prompt_think=prompt_think or auto_think,
+        engine.set_request_options(reasoning_parser=reasoning_parser,
+                                   prompt_think=not closed and (prompt_think or auto_think or prompt_state == "open"),
+                                   prompt_closed=closed,
                                    chat_template_kwargs=request.get("chat_template_kwargs") or {"enable_thinking": True})
     else:
-        engine.set_request_options(reasoning_parser=None, prompt_think=False,
+        engine.set_request_options(reasoning_parser=None, prompt_think=False, prompt_closed=False,
                                    chat_template_kwargs=request.get("chat_template_kwargs"))
     tc = request.get("tool_choice")
     if hasattr(engine, "parser_used") and not engine.parser_used(fmt, tc):
@@ -103,7 +113,13 @@ def analyze(engine, engine_name, version, text, *, out, parser=None, tools=None,
                f"With tool_choice {json.dumps(tc)}, {engine_name} {version} does not run the "
                f"{engine.parser_name(fmt)} parser: it constrains the output and reads the calls itself. The server "
                f"honoured the tool_choice, and the parser check does not apply.")
-        return (1, None, contract_text, None) if broken else (2, None, msg, None)
+        from .causes import explain
+        extra = [c for c in explain({"parser": engine.parser_name(fmt), "expected": None}, request=request,
+                                    engine_name=engine_name, version=version, text=text, server_got=server_got,
+                                    stream_got=stream_got, prompt_state=prompt_state) if c.get("note")]
+        tail = "".join(f"\n  Note: {c['why']}" for c in extra) + "".join(
+            f"\n\nWhat to do:\n" + "\n".join(f"  • {a}" for c in extra for a in c["advice"]) for _ in [0] if extra)
+        return (1, None, contract_text + tail, None) if broken else (2, None, msg + tail, None)
     import sys
     if sys.stderr.isatty():
         print(f"Checking the {engine.parser_name(fmt)} parser on {engine_name} {version}: no streaming, then 27 "
@@ -111,18 +127,33 @@ def analyze(engine, engine_name, version, text, *, out, parser=None, tools=None,
     r = diagnose(engine, fmt, text, tools)
     r["contract"] = broken
     r["reasoning_parser"] = reasoning_parser
+    found_diffs = list(r.get("non_streaming_vs_output") or []) + [e for x in r.get("streaming") or [] for e in x["errors"]]
+    if reasoning_parser and found_diffs and not any(k in d for d in found_diffs for k in ("call", "argument", "crash")):
+        # only the split between thinking and answer is wrong: that is the reasoning parser's job
+        r["verdict"] = r["verdict"].replace(f"the {r['parser']} parser", f"the {reasoning_parser} reasoning parser")
+        r["component"] = f"{reasoning_parser} reasoning parser"
     exp = r.get("expected")
     server_diff = stream_diff = exact = None
     if server_got is not None and exp:
         server_diff = compare_expected(exp, server_got, tools)
-        r["server_returned"], r["server_vs_output"] = server_got, server_diff
+        r["server_returned"], r["server_vs_output"] = _shown(server_got), server_diff
     if stream_got is not None and exp:
-        stream_diff = compare_expected(exp, stream_got, tools)
-        r["server_streamed"], r["server_streamed_vs_output"] = stream_got, stream_diff
+        from .diagnose import shape_issues
+        stream_diff = compare_expected(exp, stream_got, tools) + shape_issues(stream_got)
+        r["server_streamed"], r["server_streamed_vs_output"] = _shown(stream_got), stream_diff
     if chunks:
-        exact = replay_deltas(engine, r["format"], text, tools, chunks, exp)
+        exact = replay_deltas(engine, r["format"], text, tools, chunks, exp, texts=held)
         exact["multi_token_deltas"] = multi
         r["exact_deltas"] = exact
+    from .causes import explain
+    found = explain(r, request=request, engine_name=engine_name, version=version, text=text, server_got=server_got,
+                    stream_got=stream_got, server_diff=server_diff, stream_diff=stream_diff, exact=exact,
+                    prompt_state=prompt_state, held=held)
+    for c in found:
+        if c.get("verdict"):
+            r["verdict_parser"], r["verdict"] = r["verdict"], c["verdict"]
+    r["causes"] = [c for c in found if c.get("why")]
+    r["advice"] = list(dict.fromkeys([a for c in found for a in c["advice"]] + list(r.get("advice") or [])))
     os.makedirs(out, exist_ok=True)
     md = diag_md(engine_name, version, r, text)
     base = os.path.join(out, name or f"{engine_name}-{version}-{r['parser']}-output")

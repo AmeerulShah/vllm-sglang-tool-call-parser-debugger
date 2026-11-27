@@ -47,14 +47,14 @@ def _load(path, what, as_json=True):
 
 
 def _demo(a):
-    """Run the diagnosis on a real bug report's model output (vllm#48347), shipped with the package."""
+    """Run the diagnosis on a real bug report's model output (vllm#53284), shipped with the package."""
     import os.path
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
-    print("Demo: the model output from vllm#48347 (InternLM2). The call is lost when the text before it and the "
-          "whole call arrive in one stream delta, as with MTP or speculative decoding.\n", file=sys.stderr)
-    return _main(["--engine", a.engine or "vllm", "--output", os.path.join(here, "lost-while-streaming.txt"),
-                  "--parser", "internlm", "--tools", os.path.join(here, "lost-while-streaming.tools.json"),
-                  "--out", a.out])
+    print("Demo: a real report, vllm#53284. Qwen3.8 served with --reasoning-parser qwen3; the chat template switched "
+          "thinking off (reasoning_effort none), and the agent gets an empty answer.\n", file=sys.stderr)
+    return _main(["--engine", a.engine or "vllm", "--output", os.path.join(here, "answer-returned-as-thinking.txt"),
+                  "--parser", "qwen3_coder", "--reasoning-parser", "qwen3", "--thinking-off",
+                  "--tools", os.path.join(here, "answer-returned-as-thinking.tools.json"), "--out", a.out])
 
 
 def _engine(name, server=None):
@@ -114,6 +114,9 @@ def _main(argv=None):
     ap.add_argument("--reasoning-parser", metavar="NAME", help="with --output: the reasoning parser your server uses")
     ap.add_argument("--prompt-think", action="store_true",
                     help="with --output: your chat template ends the prompt with <think> (output starts inside thinking)")
+    ap.add_argument("--thinking-off", action="store_true",
+                    help="with --output: your chat template switched thinking off in the prompt (<think></think>); "
+                         "--server reads this from the server")
     ap.add_argument("--tools", metavar="FILE", help="the request's tools as JSON (optional, for --output)")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args(argv)
@@ -207,7 +210,7 @@ def _main(argv=None):
 def _diagnose(a, ap, engine, version, server):
     notes, server_got, tools = [], None, None
     os.makedirs(a.out, exist_ok=True)
-    stream_got, chunks, multi, request = None, None, 0, {}
+    stream_got, chunks, multi, request, prompt_state, held = None, None, 0, {}, None, None
     if a.server:
         from . import capture as C
         request = _load(a.request, "Request file")
@@ -223,6 +226,8 @@ def _diagnose(a, ap, engine, version, server):
             text = C.detokenize(a.server, [i for c in chunk_ids for i in c], request.get("model") or model, a.api_key)
             chunks = C.delta_texts(a.server, chunk_ids, request.get("model") or model, a.api_key)
             multi = sum(len(c) > 1 for c in chunk_ids)
+            if C.stop_hold(request):  # stop strings: the server's parser saw each delta's text late
+                held = C.held_texts(chunks, C.stop_hold(request))
         else:
             text, resp = C.capture(a.server, request, a.api_key, model)
             server_got = C.server_result(resp)
@@ -232,6 +237,8 @@ def _diagnose(a, ap, engine, version, server):
                              "from the first (use temperature 0 for a like-for-like check)")
         a.output = os.path.join(a.out, "raw-output.txt")
         open(a.output, "w", encoding="utf-8").write(text)
+        got = stream_got or server_got or {}
+        prompt_state = C.prompt_state(a.server, got.get("prompt_token_ids"), request.get("model") or model, a.api_key)
         if server.get("version") and server["version"].split("+")[0] != str(version).split("+")[0]:
             notes.append(f"your server runs {server['engine']} {server['version']}; this replay uses the parser code "
                          f"of {a.engine} {version}. Install {a.engine}=={server['version']} here for an exact replay.")
@@ -250,9 +257,11 @@ def _diagnose(a, ap, engine, version, server):
     code, r, term, _ = analyze(engine, a.engine, version, text, out=a.out, parser=a.parser, tools=tools,
                                request=request, server=server, server_got=server_got, stream_got=stream_got,
                                chunks=chunks, multi=multi, notes=notes, reasoning_parser=a.reasoning_parser,
-                               prompt_think=a.prompt_think, markdown=a.markdown)
+                               prompt_think=a.prompt_think, markdown=a.markdown, held=held,
+                               prompt_state=prompt_state or ("closed" if a.thinking_off else None))
     if not a.quiet or code == 2:
-        print(term + (f" The raw output is saved in {a.output}." if code == 2 else ""))
+        saved = f" The raw output is saved in {a.output}."
+        print(term if code != 2 else (term.replace("\n", saved + "\n", 1) if "\n" in term else term + saved))
     return code
 
 

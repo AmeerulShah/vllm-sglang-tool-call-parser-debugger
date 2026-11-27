@@ -341,6 +341,10 @@ def _coerce(args, types):
     return out
 
 
+_PY_TYPES = {"array": list, "object": dict, "integer": int, "number": (int, float), "boolean": bool}
+_A = {"array": "an array", "object": "an object", "integer": "a number", "number": "a number", "boolean": "true/false"}
+
+
 def compare_expected(exp, got, tools):
     """Plain-language differences between what the model wrote and what the client receives."""
     from .reference import _types
@@ -409,6 +413,19 @@ def compare_expected(exp, got, tools):
             if miss:
                 issues.append(f"`{c['name']}` is returned without its required parameter(s) "
                               + ", ".join(f"`{k}`" for k in miss))
+            props = ((f or {}).get("parameters") or {}).get("properties") or {}
+            wrote = next((w["args"] for w in want if w["name"] == c["name"]), {}) or {}
+            for k, v in (a.items() if isinstance(a, dict) else []):
+                t = (props.get(k) or {}).get("type")
+                if not isinstance(v, str) or t not in _PY_TYPES or isinstance(wrote.get(k), str):
+                    continue  # a string the model itself wrote as a string is the model's choice
+                try:
+                    inner = json.loads(v)
+                except (json.JSONDecodeError, ValueError):
+                    continue
+                if isinstance(inner, _PY_TYPES[t]) and not (t in ("integer", "number") and isinstance(inner, bool)):
+                    issues.append(f"`{c['name']}` argument `{k}` comes back as a string ({v[:40]!r}), but the tool's "
+                                  f"schema says {t}: clients get text where they expect {_A[t]}")
     if _norm(got.get("content")) != _norm(exp["content"]):
         if _norm(exp["content"]) and _norm(exp["content"]) not in _norm(got.get("content")):
             issues.append(f"your text {_norm(exp['content'])[:80]!r} is not returned as content "
@@ -426,6 +443,23 @@ def compare_expected(exp, got, tools):
     return issues
 
 
+def shape_issues(got):
+    """Streaming-protocol problems a client trips on, from the per-call counts the replay or the capture kept."""
+    out = []
+    for p in (got or {}).get("problems") or []:
+        m = re.match(r"call (\d+): id sent (\d+) times", p)
+        if m:
+            out.append(f"call {m.group(1)}'s `id` is repeated in {m.group(2)} deltas (it should come once): clients "
+                       f"join the copies into a wrong id, or start a new call for each copy (name null)")
+        elif re.match(r"call \d+: no id sent", p):
+            out.append(p.replace(": no id sent", " streams without an `id`"))
+        elif "id missing from the call's first delta" in p:
+            out.append(p.replace(": id missing from the call's first delta", "'s first delta has no `id`"))
+        elif 'type "function" never sent' in p:
+            out.append(p.replace(': type "function" never sent', ' never sends `type: "function"`'))
+    return out
+
+
 def _stream_checks(engine, fmt, name, markers, text, tools, exp, ns, r):
     """Every delta split: does the streamed result match what the model wrote?"""
     bad = {}
@@ -433,7 +467,7 @@ def _stream_checks(engine, fmt, name, markers, text, tools, exp, ns, r):
     n_correct = 0
     for s_ in STRATEGIES:
         got, crash = _safe(engine.run_stream, name, markers, text, tools, s_)
-        errs = [crash] if crash else compare_expected(exp, got, tools)
+        errs = [crash] if crash else compare_expected(exp, got, tools) + shape_issues(got)
         n_correct += not errs
         if errs and errs != ns_diff:
             bad.setdefault(errs[0][:40], (s_, errs, [], got))[2].append(s_.__name__)
@@ -443,11 +477,11 @@ def _stream_checks(engine, fmt, name, markers, text, tools, exp, ns, r):
         if "one_token" not in splits:
             def fails(gs, key=key):
                 g2, crash = _safe(engine.run_stream, name, markers, text, tools, lambda p, m: gs)
-                e = [crash] if crash else compare_expected(exp, g2, tools)
+                e = [crash] if crash else compare_expected(exp, g2, tools) + shape_issues(g2)
                 return bool(e) and e != ns_diff and e[0][:40] == key
             groups = minimize(fails, groups)
             got, crash = _safe(engine.run_stream, name, markers, text, tools, lambda p, m: groups)
-            errs = [crash] if crash else compare_expected(exp, got, tools)
+            errs = [crash] if crash else compare_expected(exp, got, tools) + shape_issues(got)
         r["streaming"].append({"errors": errs, "splits_failed": splits, "splits_total": len(STRATEGIES),
                                "one_token_ok": "one_token" not in splits,
                                "shared": describe(groups) if "one_token" not in splits else [],
@@ -677,6 +711,8 @@ def to_markdown(engine_name, version, r, text):
 
     L = [f"# Tool-call parsing: {engine_name} {version}, `--tool-call-parser {r['parser']}`", "",
          f"**{r['verdict']}**", ""]
+    for c in r.get("causes") or []:
+        L += [("Note: " if c.get("note") else "Why: ") + c["why"], ""]
     if r.get("contract"):
         L += ["The server broke the request's tool-call contract:", ""] + [f"- {c}" for c in r["contract"]] + [""]
     if r["advice"]:

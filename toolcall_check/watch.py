@@ -26,8 +26,10 @@ class Accumulator:
 
     def __init__(self):
         self.content, self.reasoning, self.calls, self.chunk_ids, self.finish = "", "", [], [], None
+        self.counts, self.fields, self.prompt_ids = {}, set(), None
 
     def add(self, ev, strip_ids):
+        self.prompt_ids = self.prompt_ids or (ev.pop("prompt_token_ids", None) if strip_ids else ev.get("prompt_token_ids"))
         for ch in ev.get("choices") or []:
             if ch.get("index", 0) != 0:
                 continue
@@ -38,10 +40,16 @@ class Accumulator:
             d = ch.get("delta") or {}
             self.content += d.get("content") or ""
             self.reasoning += d.get("reasoning_content") or d.get("reasoning") or ""
+            self.fields |= {k for k in ("reasoning", "reasoning_content") if d.get(k)}
             for tc in d.get("tool_calls") or []:
                 i = tc.get("index", len(self.calls))
                 while len(self.calls) <= i:
                     self.calls.append({"name": None, "arguments": "", "id": None})
+                seen = self.counts.setdefault(i, {"ids": 0, "type": False, "first_id": None})
+                if seen["first_id"] is None:
+                    seen["first_id"] = bool(tc.get("id"))
+                seen["ids"] += bool(tc.get("id"))
+                seen["type"] |= tc.get("type") == "function"
                 self.calls[i]["id"] = self.calls[i]["id"] or tc.get("id")
                 f = tc.get("function") or {}
                 self.calls[i]["name"] = (self.calls[i]["name"] or "") + f["name"] if f.get("name") else self.calls[i]["name"]
@@ -49,8 +57,19 @@ class Accumulator:
         return ev
 
     def result(self):
+        problems = []
+        for i, c in sorted(self.counts.items()):
+            if c["ids"] > 1:
+                problems.append(f"call {i}: id sent {c['ids']} times")
+            elif c["ids"] == 0:
+                problems.append(f"call {i}: no id sent")
+            elif not c["first_id"]:
+                problems.append(f"call {i}: id missing from the call's first delta")
+            if not c["type"]:
+                problems.append(f'call {i}: type "function" never sent')
         return {"content": self.content or None, "reasoning": self.reasoning or None, "calls": self.calls,
-                "finish_reason": self.finish}
+                "finish_reason": self.finish, "problems": problems, "reasoning_fields": sorted(self.fields),
+                "prompt_token_ids": self.prompt_ids}
 
 
 def run(a, engine, version, server):
@@ -76,10 +95,14 @@ def run(a, engine, version, server):
                 os.makedirs(out, exist_ok=True)
                 open(os.path.join(out, "request.json"), "w").write(json.dumps(req, ensure_ascii=False, indent=1))
                 open(os.path.join(out, "raw-output.txt"), "w", encoding="utf-8").write(text)
+                got_ = stream_got or server_got or {}
+                pstate = C.prompt_state(base, got_.get("prompt_token_ids"), model, a.api_key)
+                held = C.held_texts(chunks, C.stop_hold(req)) if chunks and C.stop_hold(req) else None
                 code, r, term, report = analyze(engine, server["engine"], version, text, out=out, parser=a.parser,
                                                 tools=req.get("tools"), request=req, server=server,
                                                 server_got=server_got, stream_got=stream_got, chunks=chunks,
-                                                multi=multi, reasoning_parser=a.reasoning_parser)
+                                                multi=multi, reasoning_parser=a.reasoning_parser,
+                                                prompt_state=pstate, held=held)
                 stats["checked"] += 1
                 got = stream_got or server_got or {}
                 if r is None and code == 1 and "broke the request" in term:
@@ -156,13 +179,14 @@ def run(a, engine, version, server):
                 data = json.loads(resp.read())
                 ch = (data.get("choices") or [{}])[0]
                 ids = ch.get("token_ids") or ch.get("response_token_ids")
+                got = C.server_result(data)  # before the ids the client didn't ask for are removed
                 if not asked:
                     for c in data.get("choices") or []:
                         c.pop("token_ids", None), c.pop("response_token_ids", None), c.pop("prompt_token_ids", None)
                     data.pop("prompt_token_ids", None)
                 self._relay(resp, json.dumps(data).encode())
                 if ids:
-                    jobs.put((n, req, ids, None, C.server_result(data), None))
+                    jobs.put((n, req, ids, None, got, None))
                 else:
                     print(f"· #{n} not checked: the server returned no token ids", flush=True)
                 return

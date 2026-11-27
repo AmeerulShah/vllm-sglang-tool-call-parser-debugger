@@ -15,6 +15,7 @@ import vllm.platforms as _platforms
 from vllm.platforms.cpu import CpuPlatform
 _platforms._current_platform = CpuPlatform()  # older versions don't honour VLLM_TARGET_DEVICE
 CpuPlatform.check_and_update_config = classmethod(lambda cls, c: None)  # no model runs: skip the CPU backend checks
+CpuPlatform.import_kernels = classmethod(lambda cls: None)  # no compiled kernels in a sources-only install
 try:
     from vllm.entrypoints.common.cli_args import make_arg_parser
 except ImportError:
@@ -41,7 +42,9 @@ elif getattr(ea, "structured_outputs_config", None) is not None and getattr(ea, 
     ea.structured_outputs_config.reasoning_parser = ea.reasoning_parser
     args.structured_outputs_config = ea.structured_outputs_config
 vc = VllmConfig(model_config=mc)
-renderer = renderer_from_config(vc)
+import inspect as _inspect
+_rarg = next(iter(_inspect.signature(renderer_from_config).parameters))
+renderer = renderer_from_config(mc if _inspect.signature(renderer_from_config).parameters[_rarg].annotation in ("ModelConfig",) else vc)
 tok = renderer.get_tokenizer() if hasattr(renderer, "get_tokenizer") else renderer.tokenizer
 if script.get("chunks"):
     parts = [tok.encode(c, add_special_tokens=False) for c in script["chunks"]]
@@ -49,11 +52,30 @@ if script.get("chunks"):
 else:
     IDS = tok.encode(script["text"], add_special_tokens=False)
     STEPS = script.get("steps") or [1] * len(IDS)
+# The rendered prompt's ids as the server reports them; "prompt_tail" ends it as a chat template would
+# (e.g. "<think>\n" opens the thinking, "<think>\n\n</think>\n\n" closes it).
+FINISH = script.get("finish", "stop")  # "length": cut off by max_tokens
+PROMPT_IDS = [1, 2, 3] + (tok.encode(script["prompt_tail"], add_special_tokens=False) if script.get("prompt_tail") else [])
+
+
+class _Inputs:  # 0.16 asks an input processor for the engine request; the scripted engine ignores it
+    def __init__(self, t):
+        self.tokenizer = t
+
+    def process_inputs(self, request_id, prompt, *a, **k):
+        import types
+        return types.SimpleNamespace(prompt=prompt, prompt_token_ids=PROMPT_IDS, request_id=request_id)
+
+
+import importlib.util as _ilu
+_eng = os.path.join(os.path.dirname(_ilu.find_spec("vllm").origin), "entrypoints", "openai", "engine", "serving.py")
+_NEEDS_INPUTS = os.path.exists(_eng) and "self.input_processor.process_inputs(" in open(_eng).read()
 
 
 class ScriptedEngine:
     vllm_config, model_config, renderer = vc, mc, renderer
-    input_processor = None
+    input_processor = _Inputs(tok) if _NEEDS_INPUTS else None
+    io_processor = None  # 0.19
     is_running, is_stopped, errored, dead_error = True, False, False, None
 
     async def get_supported_tasks(self):
@@ -74,6 +96,9 @@ class ScriptedEngine:
     async def generate(self, prompt, sampling_params, request_id, **kw):
         skip = sampling_params.skip_special_tokens
         delta = sampling_params.output_kind == RequestOutputKind.DELTA
+        # vLLM's detokenizer holds back the last len(longest stop string) - 1 characters until the end
+        stops = [x for x in (sampling_params.stop or []) if x]
+        hold = max(map(len, stops)) - 1 if stops and not sampling_params.include_stop_str_in_output else 0
         pos, prev_text = 0, ""
         bounds = []
         for n in STEPS:
@@ -84,15 +109,17 @@ class ScriptedEngine:
             text = tok.decode(IDS[:b], skip_special_tokens=skip)
             if text.endswith("\ufffd") and not done:  # incomplete UTF-8: hold the text back, as vLLM's detokenizer does
                 text = prev_text
+            if hold and not done:
+                text = text[:max(len(prev_text), len(text) - hold)]
             if delta:
                 out = CompletionOutput(0, text[len(prev_text):], IDS[a:b], None, None,
-                                       finish_reason="stop" if done else None)
+                                       finish_reason=FINISH if done else None)
             elif done:
-                out = CompletionOutput(0, text, IDS[:b], None, None, finish_reason="stop")
+                out = CompletionOutput(0, text, IDS[:b], None, None, finish_reason=FINISH)
             else:
                 continue
             prev_text = text
-            yield RequestOutput(request_id, None, [1, 2, 3], None, [out], finished=done)
+            yield RequestOutput(request_id, None, PROMPT_IDS, None, [out], finished=done)
             await asyncio.sleep(0)
 
 
@@ -104,8 +131,11 @@ async def main():
     except ImportError:  # vLLM 0.20
         from vllm.entrypoints.openai.api_server import build_app, init_app_state
     eng = ScriptedEngine()
-    app = build_app(args, ("generate",), mc)
-    await init_app_state(eng, app.state, args, ("generate",))
+    import inspect
+    n = len(inspect.signature(build_app).parameters)
+    app = build_app(*[args, ("generate",), mc][:min(n, 3)])
+    m = len(inspect.signature(init_app_state).parameters)
+    await init_app_state(*[eng, app.state, args, ("generate",)][:min(m, 4)])
     await uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")).serve()
 
 asyncio.run(main())
