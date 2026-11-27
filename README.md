@@ -88,6 +88,7 @@ Black-box checkers such as toolcall-conformance query a live server. They get wh
 | Test | Result |
 |---|---|
 | `--server` against vLLM's real server (scripted model), on 0.20.2, 0.30.0 and 0.34.0 | 39 of 39 runs right, reasoning included. In every run, the replay equals what the server returned or streamed |
+| The same real outputs through vLLM's real server (28 issues, 4 versions) | The replay equals what the server sent in 82 of 82 checks |
 | Real model outputs from 43 GitHub issues, on the reporters' versions | Verdict names the reported problem in 42; the miss feeds single characters that no tokenizer produces |
 | 40 random real user reports | Cause and fix found for 8, verified on the users' own outputs (2 before `--output`); 7 covered but not verifiable; 10 outside what a parser check can see |
 | Reported bugs, replayed exactly | 15 of 15 fail on the affected versions and pass on the versions that fixed them |
