@@ -433,8 +433,15 @@ def compare_expected(exp, got, tools):
         elif _norm(got.get("content")):
             issues.append(f"extra text returned as content: {_norm(got.get('content'))[:80]!r}")
     if exp.get("reasoning") is not None and _norm(got.get("reasoning")) != _norm(exp["reasoning"]):
-        issues.append(f"reasoning_content is {_norm(got.get('reasoning'))[:60]!r}, the model's thinking was "
-                      f"{_norm(exp['reasoning'])[:60]!r}")
+        a, b = _norm(got.get("reasoning")), _norm(exp["reasoning"])
+        k = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+        if k > 40 and a and b.startswith(a):  # the same start: say what is missing at the end
+            issues.append(f"the end of the thinking is cut: reasoning_content stops at '…{a[-30:]}', the model wrote "
+                          f"'…{b[max(0, k - 30):][:60]}'")
+        elif k > 40:  # the same start: show where they part
+            issues.append(f"reasoning_content is '…{a[k - 20:][:50]}', the model's thinking was '…{b[k - 20:][:50]}'")
+        else:
+            issues.append(f"reasoning_content is {a[:60]!r}, the model's thinking was {b[:60]!r}")
     issues = list(dict.fromkeys(issues))
     if exp.get("quoted") and any(i.startswith("it turns tool-call markup") for i in issues):
         # The quoted markup explains the extra call and the missing text; don't list them as separate problems.

@@ -95,7 +95,7 @@ def explain(r, *, request, engine_name, version, text, server_got=None, stream_g
 
     # The template closed the thinking but the reasoning parser was not told (vllm#53284).
     if (rp and prompt_state == "closed" and "<think>" not in text and (exp.get("content") or "").strip()
-            and any("not returned as content" in d or d.startswith("reasoning_content") for d in
+            and any("not returned as content" in d or d.startswith(("reasoning_content", "the end of the thinking")) for d in
                     diffs + list(r.get("non_streaming_vs_output") or []))):
         kw = request.get("chat_template_kwargs") or {}
         if kw.get("enable_thinking") is not False:

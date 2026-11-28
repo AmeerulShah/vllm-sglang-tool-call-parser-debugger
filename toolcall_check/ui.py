@@ -126,7 +126,7 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
                  + [a for a in r.get("advice", []) if not a.startswith(("If you expected", "If your client"))])
     elif confirmed:
         thinking_only = r.get("reasoning_parser") and all(
-            d.startswith("reasoning_content") or ("</think>" in d and "call" not in d) for d in exact["diff"])
+            d.startswith(("reasoning_content", "the end of the thinking")) or ("</think>" in d and "call" not in d) for d in exact["diff"])
         who = f"the {r['reasoning_parser']} reasoning parser" if thinking_only else f"the {r['parser']} parser"
         L.append(RED("✗ ") + BOLD(f"Your server streamed a wrong result, and {who} causes it: "
                                   + "; ".join(exact["diff"][:2]) + "."))

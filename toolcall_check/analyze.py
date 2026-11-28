@@ -128,7 +128,9 @@ def analyze(engine, engine_name, version, text, *, out, parser=None, tools=None,
     r["contract"] = broken
     r["reasoning_parser"] = reasoning_parser
     found_diffs = list(r.get("non_streaming_vs_output") or []) + [e for x in r.get("streaming") or [] for e in x["errors"]]
-    if reasoning_parser and found_diffs and not any(k in d for d in found_diffs for k in ("call", "argument", "crash")):
+    thinking = ("reasoning_content", "the end of the thinking")
+    if reasoning_parser and found_diffs and not any(k in d for d in found_diffs if not d.startswith(thinking)
+                                                    for k in ("call", "argument", "crash")):
         # only the split between thinking and answer is wrong: that is the reasoning parser's job
         r["verdict"] = r["verdict"].replace(f"the {r['parser']} parser", f"the {reasoning_parser} reasoning parser")
         r["component"] = f"{reasoning_parser} reasoning parser"
