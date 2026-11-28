@@ -92,7 +92,7 @@ Black-box checkers such as toolcall-conformance query a live server. They get wh
 
 | Test | Result |
 |---|---|
-| **Qwen on vLLM: every in-scope 2026 issue** (37 of 61; the rest are HTTP 400s, GPU generation, other models), on vLLM's real server and the reporter's version (0.15–0.34) | **36 of 37 solved and verified**, from 15 before this round; 1 partial (workaround found, exact symptom not reproduced) |
+| **Qwen on vLLM: every in-scope 2026 issue** (37 of 61; the rest are HTTP 400s, GPU generation, other models), on vLLM's real server and the reporter's version (0.13–0.34) | **36 of 37 solved and verified**, from 15 before this round; 1 partial (workaround found, exact symptom not reproduced) |
 | **30 fresh real reports it had never seen** (blind, random) | Of the 19 in scope: 8 solved and verified (3 before the fixes this test drove), 9 covered but not verifiable here, 2 not covered |
 | `--server` against vLLM's real server (scripted model), on 0.20.2, 0.30.0 and 0.34.0 | 39 of 39 runs right, reasoning included. In every run, the replay equals what the server returned or streamed |
 | Real model outputs from 44 GitHub issues, on the reporters' versions | Verdict names the reported problem in 43; the miss feeds single characters that no tokenizer produces |
@@ -107,7 +107,7 @@ Details: [docs/VALIDATION.md](docs/VALIDATION.md). Which parser works on which v
 
 ## Supported
 
-- **Engines:** vLLM and SGLang. Tested on vLLM 0.15.1, 0.16.0, 0.17.0, 0.18.1, 0.19.0, 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23.
+- **Engines:** vLLM and SGLang. Tested on vLLM 0.13.0, 0.15.1, 0.16.0, 0.17.0, 0.18.1, 0.19.0, 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23.
 - **Tool parsers:** `hermes`, `qwen3_coder`, `qwen3_xml`, `qwen25`, `deepseek_v3`, `deepseek_v31`, `deepseek_v32`, `deepseek_v4`, `kimi_k2`, `glm45`, `glm47`, `minimax_m2`, `gemma4`, `mistral` (v11+ and pre-v11), `llama3_json`, `pythonic`, `olmo3`, `jamba`, `internlm`. SGLang names (`deepseekv31`, `minimax-m2`, …) work too. `toolcall-check list` shows what your installed engine has.
 - **Reasoning + tool pairs:** `qwen3+hermes`, `qwen3+qwen3_coder`, `deepseek_v3+deepseek_v31`, `glm45+glm45`, `glm47+glm47`.
 

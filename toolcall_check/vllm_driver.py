@@ -40,6 +40,14 @@ PROMPT_IDS = [0]  # the server passes the rendered prompt ids; parsers read them
 OPTS = {"reasoning_parser": None, "prompt_think": False, "prompt_closed": False, "chat_template_kwargs": None}
 
 
+def _delta_types():
+    try:  # 0.16+
+        from vllm.entrypoints.openai.engine.protocol import DeltaFunctionCall, DeltaMessage, DeltaToolCall
+    except ImportError:  # 0.13-0.15
+        from vllm.entrypoints.openai.protocol import DeltaFunctionCall, DeltaMessage, DeltaToolCall
+    return DeltaFunctionCall, DeltaMessage, DeltaToolCall
+
+
 def set_request_options(**kw):
     OPTS.update(kw)
 
@@ -96,7 +104,7 @@ def _legacy_flush(p, d):
     """Replicates `_should_check_for_unstreamed_tool_arg_tokens` + `_create_remaining_args_delta`
     from serving.py of versions without `finished=`: on the last chunk the server sends whatever
     part of the arguments the parser has not streamed, replacing that chunk's delta."""
-    from vllm.entrypoints.openai.engine.protocol import DeltaFunctionCall, DeltaMessage, DeltaToolCall
+    DeltaFunctionCall, DeltaMessage, DeltaToolCall = _delta_types()
     tp = getattr(p, "tool_parser", None)
     if not (tp and d and d.tool_calls and d.tool_calls[0] and d.tool_calls[0].function
             and d.tool_calls[0].function.arguments is not None and len(tp.prev_tool_call_arr) > 0):
@@ -160,7 +168,7 @@ def _classic_nonstream(parser_name, markers, text, tools, reasoning_parser):
 
 def _classic_flush(tp, d):
     """serving.py's last-chunk check for argument text the tool parser has not streamed yet."""
-    from vllm.entrypoints.openai.engine.protocol import DeltaFunctionCall, DeltaMessage, DeltaToolCall
+    DeltaFunctionCall, DeltaMessage, DeltaToolCall = _delta_types()
     called = len(tp.prev_tool_call_arr) > 0
     if not (d and d.tool_calls and d.tool_calls[0] and d.tool_calls[0].function
             and d.tool_calls[0].function.arguments is not None):
@@ -198,7 +206,7 @@ class _ClassicStream:
         self.prompt_end = rp.is_reasoning_end(_prompt_ids(tok)) if rp else None
 
     def step(self, delta_text, ids, finished):
-        from vllm.entrypoints.openai.engine.protocol import DeltaMessage
+        DeltaMessage = _delta_types()[1]
         tp, rp, req = self.tp, self.rp, self.req
         previous_text, previous_ids = self.prev_text, self.prev_ids
         current_text = previous_text + delta_text

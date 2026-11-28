@@ -26,7 +26,10 @@ except ImportError:
 from vllm.utils.argparse_utils import FlexibleArgumentParser
 from vllm.engine.arg_utils import AsyncEngineArgs
 from vllm.config import VllmConfig
-from vllm.renderers import renderer_from_config
+try:
+    from vllm.renderers import renderer_from_config
+except ImportError:  # vLLM 0.13-0.14: no renderer; the server takes the tokenizer from the engine client
+    renderer_from_config = None
 from vllm.outputs import RequestOutput, CompletionOutput
 from vllm.sampling_params import RequestOutputKind
 
@@ -43,8 +46,13 @@ elif getattr(ea, "structured_outputs_config", None) is not None and getattr(ea, 
     args.structured_outputs_config = ea.structured_outputs_config
 vc = VllmConfig(model_config=mc)
 import inspect as _inspect
-_rarg = next(iter(_inspect.signature(renderer_from_config).parameters))
-renderer = renderer_from_config(mc if _inspect.signature(renderer_from_config).parameters[_rarg].annotation in ("ModelConfig",) else vc)
+if renderer_from_config is None:
+    from vllm.tokenizers.registry import cached_tokenizer_from_config
+    import types as _types
+    renderer = _types.SimpleNamespace(tokenizer=cached_tokenizer_from_config(mc))
+else:
+    _rarg = next(iter(_inspect.signature(renderer_from_config).parameters))
+    renderer = renderer_from_config(mc if _inspect.signature(renderer_from_config).parameters[_rarg].annotation in ("ModelConfig",) else vc)
 tok = renderer.get_tokenizer() if hasattr(renderer, "get_tokenizer") else renderer.tokenizer
 if script.get("chunks"):
     parts = [tok.encode(c, add_special_tokens=False) for c in script["chunks"]]
@@ -69,7 +77,8 @@ class _Inputs:  # 0.16 asks an input processor for the engine request; the scrip
 
 import importlib.util as _ilu
 _eng = os.path.join(os.path.dirname(_ilu.find_spec("vllm").origin), "entrypoints", "openai", "engine", "serving.py")
-_NEEDS_INPUTS = os.path.exists(_eng) and "self.input_processor.process_inputs(" in open(_eng).read()
+_eng_old = os.path.join(os.path.dirname(_ilu.find_spec("vllm").origin), "entrypoints", "openai", "serving_engine.py")
+_NEEDS_INPUTS = any(os.path.exists(f) and "self.input_processor.process_inputs(" in open(f).read() for f in (_eng, _eng_old))
 
 
 class ScriptedEngine:
@@ -77,6 +86,9 @@ class ScriptedEngine:
     input_processor = _Inputs(tok) if _NEEDS_INPUTS else None
     io_processor = None  # 0.19
     is_running, is_stopped, errored, dead_error = True, False, False, None
+
+    async def get_tokenizer(self, *a, **k):  # 0.13-0.14
+        return tok
 
     async def get_supported_tasks(self):
         return ("generate",)

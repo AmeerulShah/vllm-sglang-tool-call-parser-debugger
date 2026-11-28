@@ -3,7 +3,7 @@
 ## 0.1.0 (unreleased)
 
 - Qwen on vLLM, end to end: every in-scope 2026 vLLM issue for Qwen-format tool calls (hermes, qwen3_coder, qwen3_xml, qwen25, qwen3 reasoning) is a case on vLLM's real server (`validation/slice/`).
-- vLLM 0.15–0.19: the server's own streaming loop (reasoning parser, then tool parser, then the end-of-stream argument flush) is replayed, crashes included.
+- vLLM 0.13–0.19: the server's own streaming loop (reasoning parser, then tool parser, then the end-of-stream argument flush) is replayed, crashes included.
 - Named causes with their fix: the template closed the thinking without `enable_thinking: false`; the model ended inside its thinking; output cut off by `max_tokens`; malformed output from the generation (speculative decoding); `stop` strings holding back streamed text; `tool_choice` pitfalls (`required` after tool results, `required` allowing one call on hermes, `tool_choice: null`); the thinking sent in `reasoning` only.
 - `--server` reads how the prompt leaves the thinking (open or closed) from the server; `--thinking-off` for offline checks.
 - Arguments checked against the tool's schema types (an array or number returned as a string); repeated or missing call ids in a stream.
@@ -18,4 +18,4 @@
 - `toolcall-check demo`, a start guide when run with no arguments, progress lines, and plain errors for missing or invalid files.
 - Verdicts: wrong parser, stripped start marker, a call or text the parser drops, quoted markup turned into a call, stray special tokens, invalid or duplicate-key JSON, reasoning mixed into the answer, and streaming results that differ, with the minimal trigger and a workaround.
 - `--parser NAME` / `--all`: checks an engine version's parsers with 12 generic cases (7 for reasoning pairs), without streaming and under 27 stream splits, cut only at real tokenizer boundaries.
-- Engines: each version's own serving path, tested on vLLM 0.15.1, 0.16.0, 0.17.0, 0.18.1, 0.19.0, 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23. 19 tool-call formats, 5 reasoning pairs.
+- Engines: each version's own serving path, tested on vLLM 0.13.0, 0.15.1, 0.16.0, 0.17.0, 0.18.1, 0.19.0, 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23. 19 tool-call formats, 5 reasoning pairs.

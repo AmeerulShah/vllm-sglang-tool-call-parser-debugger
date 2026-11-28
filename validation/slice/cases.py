@@ -32,7 +32,7 @@ THINK_OPEN = "<think>\n"                      # Qwen3.5+ templates open the thin
 THINK_CLOSED = "<think>\n\n</think>\n\n"      # thinking switched off by the template
 
 CASES = [
-    dict(issue="vllm#31871", versions=["0.15.1", "0.17.0"], parser="hermes", source="quoted", stream=True,
+    dict(issue="vllm#31871", versions=["0.13.0", "0.15.1", "0.17.0"], parser="hermes", source="quoted", stream=True,
          problem="streaming returns the raw <tool_call> text instead of tool_calls (non-streaming is right)",
          chunks=["<tool_call>", "\n", '{"name": "get_weather', '", "arguments": {"city": "Beijing"}}\n</tool_call>'],
          tools=[W], expect=[r"streamed a wrong result", r"get_weather"]),
@@ -42,7 +42,7 @@ CASES = [
                  '}}\n</tool_call>'],
          tools=[tool("search", "query", "limit", types={"limit": "integer"})],
          expect=[r"streamed a wrong result", r"not valid JSON|lost"], fixed=["0.19.0"]),
-    dict(issue="vllm#32638", versions=["0.16.0", "0.19.0"], parser="hermes", source="rebuilt", stream=True,
+    dict(issue="vllm#32638", versions=["0.13.0", "0.16.0", "0.19.0"], parser="hermes", source="rebuilt", stream=True,
          problem="two calls in one message: their arguments come back broken, so the next request fails (Extra data)",
          chunks=["<tool_call>", "\n", '{"name": "write_todos", "arguments": {"todos": ["research", "write',
                  '"]}}\n</tool_call>', "\n" + hermes("write_file", {"path": "notes.md", "content": "# Notes"})],
