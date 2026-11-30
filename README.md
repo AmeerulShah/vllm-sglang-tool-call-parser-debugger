@@ -2,6 +2,8 @@
 
 <p align="center"><img src="docs/poster.png" alt="vllm-sglang-tool-call-parser-debugger" width="720"></p>
 
+<p align="center"><a href="https://doi.org/10.5281/zenodo.24673045"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24673045.svg" alt="DOI"></a></p>
+
 **Find why vLLM and SGLang tool-call parsers break your AI agent's tool calls, and what to fix.**
 
 **For teams running agents on Qwen models served by vLLM: vllm-sglang-tool-call-parser-debugger tells you, in one command, why a tool call, its arguments or the thinking came back wrong, and what to change.** It runs your vLLM version's own serving code on your model's raw output, so no GPU is needed. Every 2026 vLLM issue of this kind that it can see is a test case on vLLM's real server ([the slice](validation/slice/SCORE.md)). It also covers 18 other tool-call formats and SGLang.
