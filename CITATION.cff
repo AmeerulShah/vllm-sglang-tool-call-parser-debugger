@@ -8,6 +8,6 @@ authors:
 license: Apache-2.0
 doi: 10.5281/zenodo.24673045
 version: 0.1.0
-date-released: 2026-11-27
+date-released: 2026-11-30
 keywords: [llm-serving, tool-calling, function-calling, vllm, sglang, testing]
 repository-code: "https://github.com/AmeerulShah/vllm-sglang-tool-call-parser-debugger"
