@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-11-30)
 
 - Named `vllm-sglang-tool-call-parser-debugger` (working name: toolcall-check); the command is `tcdebug`.
 - Qwen on vLLM, end to end: every in-scope 2026 vLLM issue for Qwen-format tool calls (hermes, qwen3_coder, qwen3_xml, qwen25, qwen3 reasoning) is a case on vLLM's real server (`validation/slice/`).
