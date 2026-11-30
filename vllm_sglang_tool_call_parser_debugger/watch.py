@@ -1,10 +1,10 @@
-"""toolcall-check watch: a pass-through proxy in front of your server that checks every tool call as it happens.
+"""tcdebug watch: a pass-through proxy in front of your server that checks every tool call as it happens.
 
-    toolcall-check watch --server http://localhost:8000 --port 8001
+    tcdebug watch --server http://localhost:8000 --port 8001
     # point your agent at http://localhost:8001/v1 instead of :8000/v1
 
 Each tool-calling chat request is forwarded unchanged, except that the server is asked for the output token ids,
-which are removed again before the response reaches your client. After each response, toolcall-check decodes
+which are removed again before the response reaches your client. After each response, tcdebug decodes
 the ids on the server (special tokens kept), compares what your client received with what the model wrote, and
 prints a verdict. Streaming responses are passed through as they arrive; the checks run in the background.
 """
@@ -220,7 +220,7 @@ def run(a, engine, version, server):
                           f"without streaming for the full check", flush=True)
 
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), Proxy)
-    print(f"toolcall-check watch · {server['engine']} {server.get('version') or ''} at {base} · parser "
+    print(f"tcdebug watch · {server['engine']} {server.get('version') or ''} at {base} · parser "
           f"{a.parser or 'auto'}\nPoint your agent at http://127.0.0.1:{a.port}/v1 . Reports go to "
           f"{os.path.abspath(a.out)}. Ctrl-C to stop.\n", flush=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

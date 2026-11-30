@@ -1,4 +1,4 @@
-"""Run toolcall-check's --output diagnosis on every corpus entry, on each version listed.
+"""Run tcdebug's --output diagnosis on every corpus entry, on each version listed.
 
     python validation/real/run.py [issue ...]     # writes validation/real/results.jsonl
 Each (entry, version) runs in its own process with that version's engine sources on PYTHONPATH.
@@ -25,10 +25,10 @@ sys.path.insert(0, %(here)r)
 from corpus import CORPUS
 e = [c for c in CORPUS if c["issue"] == %(issue)r][0]
 if %(engine)r == "sglang":
-    from toolcall_check import sglang_driver as E
+    from vllm_sglang_tool_call_parser_debugger import sglang_driver as E
 else:
-    from toolcall_check import vllm_driver as E
-from toolcall_check.diagnose import diagnose
+    from vllm_sglang_tool_call_parser_debugger import vllm_driver as E
+from vllm_sglang_tool_call_parser_debugger.diagnose import diagnose
 E.set_request_options(reasoning_parser=e.get("reasoning_parser"), prompt_think=e.get("prompt_think", False),
                       chat_template_kwargs=e.get("chat_template_kwargs") or ({"enable_thinking": True} if e.get("reasoning_parser") else None))
 if not E.supports(e["parser"]):

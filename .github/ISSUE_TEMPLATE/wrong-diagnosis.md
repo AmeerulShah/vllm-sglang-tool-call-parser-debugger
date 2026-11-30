@@ -1,6 +1,6 @@
 ---
 name: Wrong or missing diagnosis
-about: toolcall-check missed your problem or got the cause wrong
+about: vllm-sglang-tool-call-parser-debugger missed your problem or got the cause wrong
 labels: diagnosis
 ---
 
@@ -8,6 +8,6 @@ labels: diagnosis
 **Model and flags** (`--tool-call-parser`, `--reasoning-parser`, speculative decoding, `--stream-interval`):
 **What your client saw** (streaming or not):
 
-**toolcall-check report**: attach the `.md` and `.json` files it wrote. They include your raw output. Remove anything private first.
+**vllm-sglang-tool-call-parser-debugger report**: attach the `.md` and `.json` files it wrote. They include your raw output. Remove anything private first.
 
 **What was actually wrong**, if you found out:

@@ -18,7 +18,7 @@ for line in open(os.path.join(HERE, "results.jsonl")):
 
 n_pass = sum(GRADES[c["issue"]][0] == "PASS" for c in CORPUS)
 L = ["# Real model outputs from GitHub issues", "",
-     f"Each row is a tool-call issue that posts the model's exact output. `toolcall-check --output` ran on it with the "
+     f"Each row is a tool-call issue that posts the model's exact output. `tcdebug --output` ran on it with the "
      f"reporter's parser, on the reporter's engine version or the nearest one available (and on a fixed version "
      f"where there is one). Grade: does the verdict name the problem the issue reports?", "",
      f"**{n_pass} of {len(CORPUS)} PASS.**", "",

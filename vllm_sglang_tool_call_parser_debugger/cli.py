@@ -1,12 +1,12 @@
-"""toolcall-check: does your serving engine return the tool calls your model actually made?
+"""tcdebug: does your serving engine return the tool calls your model actually made?
 
 Why is my agent's tool call wrong?
-    toolcall-check --server http://localhost:8000 --request failing_request.json
-    toolcall-check watch --server http://localhost:8000      # proxy on :8001 checks every tool call
-    toolcall-check --output raw_output.txt --parser hermes          # offline, raw model output
+    tcdebug --server http://localhost:8000 --request failing_request.json
+    tcdebug watch --server http://localhost:8000      # proxy on :8001 checks every tool call
+    tcdebug --output raw_output.txt --parser hermes          # offline, raw model output
 Is this engine version safe for my parser?
-    toolcall-check --engine vllm --parser deepseek_v31
-    toolcall-check --engine vllm --all                              # every parser, one table
+    tcdebug --engine vllm --parser deepseek_v31
+    tcdebug --engine vllm --all                              # every parser, one table
 """
 from __future__ import annotations
 
@@ -22,17 +22,17 @@ from .formats import REASONING
 from .runner import check_parser, check_reasoning
 
 
-GUIDE = """toolcall-check: why do my agent's tool calls come back wrong? (vLLM, SGLang)
+GUIDE = """tcdebug: why do my agent's tool calls come back wrong? (vLLM, SGLang)
 
 Start here:
-  toolcall-check demo                                     see it diagnose a real bug report
-  toolcall-check --server URL --request request.json      check one failing request on your server
-  toolcall-check watch --server URL                       proxy that checks every tool call your agent makes
-  toolcall-check --output raw.txt [--parser NAME]         check a raw model output, offline
-  toolcall-check --parser NAME                            is this engine version safe for my parser?
+  tcdebug demo                                     see it diagnose a real bug report
+  tcdebug --server URL --request request.json      check one failing request on your server
+  tcdebug watch --server URL                       proxy that checks every tool call your agent makes
+  tcdebug --output raw.txt [--parser NAME]         check a raw model output, offline
+  tcdebug --parser NAME                            is this engine version safe for my parser?
 
 request.json is the chat request body your agent sends: model, messages, tools, stream.
-More: toolcall-check --help"""
+More: tcdebug --help"""
 
 
 def _load(path, what, as_json=True):
@@ -67,9 +67,9 @@ def _engine(name, server=None):
         if not (err.name or "").startswith(name):
             raise
         v = f"=={server['version']}" if server and server.get("version") else ""
-        sys.exit(f"toolcall-check runs {name}'s own parser code, so {name} must be importable here (no GPU needed).\n"
+        sys.exit(f"tcdebug runs {name}'s own parser code, so {name} must be importable here (no GPU needed).\n"
                  f"Easiest: run it inside your server's container, which has the exact version:\n"
-                 f"  docker exec <container> sh -c 'pip install toolcall-check && toolcall-check ...'\n"
+                 f"  docker exec <container> sh -c 'pip install vllm-sglang-tool-call-parser-debugger && tcdebug ...'\n"
                  f"Or install it here: pip install {name}{v}")
     return e
 
@@ -86,7 +86,7 @@ def main(argv=None):
 
 
 def _main(argv=None):
-    ap = argparse.ArgumentParser(prog="toolcall-check", description=__doc__.splitlines()[0],
+    ap = argparse.ArgumentParser(prog="tcdebug", description=__doc__.splitlines()[0],
                                  epilog="\n".join(__doc__.splitlines()[2:]),
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", nargs="?", choices=["diagnose", "check", "list", "watch", "demo"],
@@ -105,7 +105,7 @@ def _main(argv=None):
     ap.add_argument("--all", action="store_true", help="check every supported parser and reasoning pair")
     ap.add_argument("--reasoning", metavar="PAIR", help="check a reasoning + tool parser pair, e.g. qwen3+hermes")
     ap.add_argument("--list", action="store_true", help="list supported parsers")
-    ap.add_argument("--out", default="toolcall-check-report", help="directory for reports (markdown + json)")
+    ap.add_argument("--out", default="tcdebug-report", help="directory for reports (markdown + json)")
     ap.add_argument("--output", metavar="FILE", help="check one real model output (raw text, special tokens kept)")
     ap.add_argument("--response", metavar="FILE",
                     help='instead of --output: the server\'s JSON response to a request sent with "return_token_ids": '

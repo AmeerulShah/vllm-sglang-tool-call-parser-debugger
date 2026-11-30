@@ -26,7 +26,7 @@ jobs:
           python-version: "3.12"
       - run: pip install "vllm==${{ matrix.vllm }}" -e ".[test]"
       - run: pytest -q tests
-      - run: toolcall-check --engine vllm --all --quiet --out report || true
+      - run: tcdebug --engine vllm --all --quiet --out report || true
       - uses: actions/upload-artifact@v4
         with:
           name: report-vllm-${{ matrix.vllm }}

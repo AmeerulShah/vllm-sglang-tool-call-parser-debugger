@@ -1,7 +1,7 @@
 """Real model outputs from GitHub issues, with what the client should have received.
 
 Each entry: the exact output the reporter posted, the parser flags they served with, the version(s) to
-run on (the reporter's, or the nearest release toolcall-check can load), and the expected result.
+run on (the reporter's, or the nearest release tcdebug can load), and the expected result.
 """
 
 W = {"type": "function", "function": {"name": "get_weather", "parameters": {

@@ -1,4 +1,4 @@
-"""Run every slice case through vLLM's real server (scripted model) and `toolcall-check --server`; grade the verdict.
+"""Run every slice case through vLLM's real server (scripted model) and `tcdebug --server`; grade the verdict.
 
     python validation/slice/run.py [ISSUE ...]   ->  results.jsonl (one line per case and version) and a summary
 Version sources: /home/claude/vsrc/<version> (Python sources from the wheel) or VLLM_SRC_<0_30_0>=path.
@@ -18,7 +18,7 @@ LIVE = os.path.join(ROOT, "validation", "live")
 sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 from cases import CASES  # noqa: E402
-from toolcall_check.formats import FORMATS, PARSER_NAME, SKIPPED  # noqa: E402
+from vllm_sglang_tool_call_parser_debugger.formats import FORMATS, PARSER_NAME, SKIPPED  # noqa: E402
 
 SRC = {"0.34.0": "/home/claude/vllm034"}
 
@@ -96,7 +96,7 @@ def main(only):
             if srv is None:
                 res = {"issue": case["issue"], "version": v, "ok": False, "stdout": f"server did not start: {err}"}
             else:
-                cmd = [sys.executable, "-m", "toolcall_check.cli", "--server", f"http://127.0.0.1:{port}", "--request",
+                cmd = [sys.executable, "-m", "vllm_sglang_tool_call_parser_debugger.cli", "--server", f"http://127.0.0.1:{port}", "--request",
                        os.path.join(work, "request.json"), "--out", os.path.join(work, f"out-{v}")]
                 if case.get("reasoning_parser"):
                     cmd += ["--reasoning-parser", case["reasoning_parser"]]

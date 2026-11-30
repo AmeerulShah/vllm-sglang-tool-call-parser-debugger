@@ -1,4 +1,4 @@
-"""toolcall-check --server against vLLM's real OpenAI server (validation/live/realserver.py), one server per scenario.
+"""tcdebug --server against vLLM's real OpenAI server (validation/live/realserver.py), one server per scenario.
 
     VLLM_SRC=<vllm sources> python validation/live/scenarios.py [name-filter ...] > validation/live/LIVE.txt
 
@@ -92,7 +92,7 @@ def main(only):
                 time.sleep(1)
         req = {"model": "tiny", "messages": [{"role": "user", "content": "go"}], "tools": tools, "stream": stream}
         json.dump(req, open(os.path.join(work, "request.json"), "w"))
-        r = subprocess.run([sys.executable, "-m", "toolcall_check.cli", "--server", f"http://127.0.0.1:{port}",
+        r = subprocess.run([sys.executable, "-m", "vllm_sglang_tool_call_parser_debugger.cli", "--server", f"http://127.0.0.1:{port}",
                             "--request", os.path.join(work, "request.json"), "--out", os.path.join(work, "out")],
                            capture_output=True, text=True, cwd=ROOT,
                            env=dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in (ROOT, SRC) if p), NO_COLOR="1"))

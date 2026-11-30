@@ -1,18 +1,20 @@
-# toolcall-check
+# vllm-sglang-tool-call-parser-debugger
 
-**For teams running agents on Qwen models served by vLLM: toolcall-check tells you, in one command, why a tool call, its arguments or the thinking came back wrong, and what to change.** It runs your vLLM version's own serving code on your model's raw output, so no GPU is needed. Every 2026 vLLM issue of this kind that it can see is a test case on vLLM's real server ([the slice](validation/slice/SCORE.md)). It also covers 18 other tool-call formats and SGLang.
+**Find why vLLM and SGLang tool-call parsers break your AI agent's tool calls, and what to fix.**
+
+**For teams running agents on Qwen models served by vLLM: vllm-sglang-tool-call-parser-debugger tells you, in one command, why a tool call, its arguments or the thinking came back wrong, and what to change.** It runs your vLLM version's own serving code on your model's raw output, so no GPU is needed. Every 2026 vLLM issue of this kind that it can see is a test case on vLLM's real server ([the slice](validation/slice/SCORE.md)). It also covers 18 other tool-call formats and SGLang.
 
 ```bash
-pip install toolcall-check     # where vLLM or SGLang is installed
-toolcall-check demo            # see it diagnose a real bug report first
-toolcall-check --server http://localhost:8000 --request failing_request.json
+pip install vllm-sglang-tool-call-parser-debugger     # where vLLM or SGLang is installed
+tcdebug demo            # see it diagnose a real bug report first
+tcdebug --server http://localhost:8000 --request failing_request.json
 ```
 
 It sends the failing request to your server as your client does (once; twice for a streamed request on SGLang), gets the model's raw output, and checks it. Here it is on vLLM 0.34.0's own server, replaying the model output from a real report ([vllm#48347](https://github.com/vllm-project/vllm/issues/48347); see `validation/live/`):
 
 ```text
-$ toolcall-check --server http://localhost:8000 --request request.json
-toolcall-check · vllm 0.34.0 · --tool-call-parser internlm · server vllm 0.34.0
+$ tcdebug --server http://localhost:8000 --request request.json
+tcdebug · vllm 0.34.0 · --tool-call-parser internlm · server vllm 0.34.0
 
   note: parser not given: checking --tool-call-parser internlm, the format this output is in. Pass --parser if your server uses another.
 
@@ -30,7 +32,7 @@ What to do:
   • Or keep streaming with one token per delta: `--stream-interval 1`, no speculative decoding or MTP, no `--async-scheduling`.
   • Report it upstream with this report: it holds your output, the expected result and the minimal deltas.
 
-Full report (ready to attach to an issue): toolcall-check-report/vllm-0.34.0-internlm-output.md
+Full report (ready to attach to an issue): tcdebug-report/vllm-0.34.0-internlm-output.md
 Open the issue: https://github.com/vllm-project/vllm/issues/new?title=%5BBug%5D%3A%20internlm%20tool%20parser%3A%20the%20call%20to%20%60get_weather%60%20is%20lost%20%281%20written%2C%200%20returned%29%20when%20several%20tokens%20share%20a%20stream%20delta
 ```
 
@@ -58,22 +60,22 @@ Every run also writes a markdown report, ready to attach to an upstream issue, a
 **1. Against your running server:** `--server URL --request FILE`, where FILE is the chat request body your agent sent (`model`, `messages`, `tools`, `stream`; an OpenAI SDK `extra_body` is merged in). It reads the engine, the version and, on SGLang, the parser from the server, and shows what your server returned next to what the model wrote. If the request streams on vLLM, it also replays your server's own deltas. It replays with the engine installed where it runs, so run it next to the server's version (it warns on a mismatch). The simplest place is the server's container:
 
 ```bash
-docker exec -i <container> sh -c 'pip install -q toolcall-check && toolcall-check --server http://localhost:8000 --request -' < failing_request.json
+docker exec -i <container> sh -c 'pip install -q vllm-sglang-tool-call-parser-debugger && tcdebug --server http://localhost:8000 --request -' < failing_request.json
 ```
 
 **2. Watch your agent:** `watch --server URL`. A proxy: point your agent at it instead of the server, and it checks every tool-calling response as it happens, without slowing the stream. Each wrong one gets a verdict and a report with its request and raw output, so you don't need to know which request failed. Your client gets the same responses. (SGLang sends no token ids while streaming, so there streamed responses get the request checks only.) Tested with the official `openai` client in front of vLLM's real server (`validation/live/WATCH.md`).
 
 ```bash
-toolcall-check watch --server http://localhost:8000 --port 8001    # then use http://localhost:8001/v1
+tcdebug watch --server http://localhost:8000 --port 8001    # then use http://localhost:8001/v1
 ```
 
-**3. Offline, from the raw output:** `--output raw.txt` takes the model's text with special tokens kept. `--response resp.json --tokenizer <model>` takes a saved response to a request sent with `"return_token_ids": true`. The parser is detected from the output if you leave out `--parser`. To see it work first, `toolcall-check demo` runs it on a real bug report's output that ships with the package.
+**3. Offline, from the raw output:** `--output raw.txt` takes the model's text with special tokens kept. `--response resp.json --tokenizer <model>` takes a saved response to a request sent with `"return_token_ids": true`. The parser is detected from the output if you leave out `--parser`. To see it work first, `tcdebug demo` runs it on a real bug report's output that ships with the package.
 
 **4. Before an engine upgrade:** `--parser NAME` or `--all`. This runs 12 test cases written in each model's real format through that version's parsers, once without streaming and under 27 ways of splitting the stream. Every failure is shrunk to the tokens that trigger it. Exit code 0 means everything passed, so it works as a CI gate:
 
 ```yaml
-- run: pip install vllm==0.34.0 toolcall-check    # the version you plan to deploy
-- run: toolcall-check --engine vllm --parser qwen3_coder
+- run: pip install vllm==0.34.0 vllm-sglang-tool-call-parser-debugger    # the version you plan to deploy
+- run: tcdebug --engine vllm --parser qwen3_coder
 ```
 
 ## Why
@@ -108,7 +110,7 @@ Details: [docs/VALIDATION.md](docs/VALIDATION.md). Which parser works on which v
 ## Supported
 
 - **Engines:** vLLM and SGLang. Tested on vLLM 0.13.0, 0.15.1, 0.16.0, 0.17.0, 0.18.1, 0.19.0, 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23.
-- **Tool parsers:** `hermes`, `qwen3_coder`, `qwen3_xml`, `qwen25`, `deepseek_v3`, `deepseek_v31`, `deepseek_v32`, `deepseek_v4`, `kimi_k2`, `glm45`, `glm47`, `minimax_m2`, `gemma4`, `mistral` (v11+ and pre-v11), `llama3_json`, `pythonic`, `olmo3`, `jamba`, `internlm`. SGLang names (`deepseekv31`, `minimax-m2`, …) work too. `toolcall-check list` shows what your installed engine has.
+- **Tool parsers:** `hermes`, `qwen3_coder`, `qwen3_xml`, `qwen25`, `deepseek_v3`, `deepseek_v31`, `deepseek_v32`, `deepseek_v4`, `kimi_k2`, `glm45`, `glm47`, `minimax_m2`, `gemma4`, `mistral` (v11+ and pre-v11), `llama3_json`, `pythonic`, `olmo3`, `jamba`, `internlm`. SGLang names (`deepseekv31`, `minimax-m2`, …) work too. `tcdebug list` shows what your installed engine has.
 - **Reasoning + tool pairs:** `qwen3+hermes`, `qwen3+qwen3_coder`, `deepseek_v3+deepseek_v31`, `glm45+glm45`, `glm47+glm47`.
 
 A wrong or missing diagnosis is a bug: open an issue with the report attached.

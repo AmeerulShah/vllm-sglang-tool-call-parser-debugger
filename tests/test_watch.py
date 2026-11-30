@@ -39,7 +39,7 @@ def test_watch_flags_the_streamed_response(tmp_path):
               (RAW[len("Sure, let me check"):], {"content": "."})]
     srv, url, _ = serve("vllm", RAW, msg, version="0.34.0", stream=stream)
     port = _free_port()
-    proxy = subprocess.Popen([sys.executable, "-m", "toolcall_check.cli", "watch", "--server", url, "--port", str(port),
+    proxy = subprocess.Popen([sys.executable, "-m", "vllm_sglang_tool_call_parser_debugger.cli", "watch", "--server", url, "--port", str(port),
                               "--parser", "internlm", "--out", str(tmp_path)], env=_env("vllm"),
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     lines = []
@@ -78,7 +78,7 @@ def test_watch_sglang_stream_contract(tmp_path):
     stream = [("a", tc(0, "get_weather", "call_1")), ("b", tc(1, "get_weather", None))]
     srv, url, _ = serve("sglang", "ab", None, version="0.5.23", parser="hermes", stream=stream)
     port = _free_port()
-    proxy = subprocess.Popen([sys.executable, "-m", "toolcall_check.cli", "watch", "--server", url, "--port", str(port),
+    proxy = subprocess.Popen([sys.executable, "-m", "vllm_sglang_tool_call_parser_debugger.cli", "watch", "--server", url, "--port", str(port),
                               "--out", str(tmp_path)], env=_env("sglang"), stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True)
     lines = []

@@ -3,8 +3,8 @@ import json
 
 from mock_server import serve
 
-from toolcall_check.capture import held_texts, stop_hold
-from toolcall_check.diagnose import compare_expected
+from vllm_sglang_tool_call_parser_debugger.capture import held_texts, stop_hold
+from vllm_sglang_tool_call_parser_debugger.diagnose import compare_expected
 
 TOOLS = [{"type": "function", "function": {"name": "get_weather", "parameters": {
     "type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}}}]

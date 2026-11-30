@@ -67,7 +67,7 @@ def advice(b):
 def to_markdown(engine, version, parser, bugs, runs, cases_run):
     flags = (f"--tool-call-parser {parser}" if "+" not in parser else
              f"--reasoning-parser {parser.split('+')[0]} --tool-call-parser {parser.split('+')[1]}")
-    lines = [f"# toolcall-check: {engine} {version}, `{flags}`", ""]
+    lines = [f"# tcdebug: {engine} {version}, `{flags}`", ""]
     if not bugs:
         lines += [f"**Pass.** {runs} runs over {cases_run} cases, every stream split: every tool call, argument "
                   "and text came back exactly as the model wrote it.", ""]

@@ -1,4 +1,4 @@
-"""A stand-in for a vLLM or SGLang server: the endpoints toolcall-check --server uses, nothing else.
+"""A stand-in for a vLLM or SGLang server: the endpoints tcdebug --server uses, nothing else.
 
 It answers every chat request with a fixed raw model output (as token ids) and a fixed client-facing message,
 the way a server with a parser bug would.

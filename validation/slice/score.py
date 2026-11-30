@@ -43,7 +43,7 @@ L = ["# Qwen-format tool calling on vLLM: the slice, solved end to end", "",
      f"**{solved} of {total} in-scope issues solved and verified ({100 * solved // total}%)**, from 15 of {total} before "
      f"this round. Triage of all 61 vLLM Qwen issues from 2026: [TRIAGE.md](TRIAGE.md).", "",
      "Each case runs vLLM's real OpenAI server (its FastAPI app, serving code and parsers) on the reporter's version, "
-     "with a scripted model writing the reported output in the reported delta sizes; then `toolcall-check --server` "
+     "with a scripted model writing the reported output in the reported delta sizes; then `tcdebug --server` "
      "runs as the reporter would. A case passes when the verdict names the reported problem and its cause "
      "(`cases.py` holds the expected words), and finds nothing wrong on versions that fixed it.", "",
      "| Issue | Reported problem | Version: verdict | Status |", "|---|---|---|---|"] + rows + [

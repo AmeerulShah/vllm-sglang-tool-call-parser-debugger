@@ -1,6 +1,6 @@
 """The real-output corpus through vLLM's real server: every vLLM entry in validation/real/corpus.py, on each version
 it lists, served by realserver.py (scripted engine writing the reported output, 3 tokens per step) and checked with
-`toolcall-check --server`, without and with streaming.
+`tcdebug --server`, without and with streaming.
 
     python validation/live/corpus_live.py > validation/live/CORPUS-LIVE.md
 Needs the vLLM sources of each version (VLLM_SRC_<version> or the defaults below).
@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "validation", "real"))
 sys.path.insert(0, ROOT)
 from corpus import CORPUS  # noqa: E402
-from toolcall_check.formats import FORMATS, PARSER_NAME, SKIPPED  # noqa: E402
+from vllm_sglang_tool_call_parser_debugger.formats import FORMATS, PARSER_NAME, SKIPPED  # noqa: E402
 
 SRC = {"0.34.0": "/home/claude/vllm034", "0.30.0": "/home/claude/vsrc/0.30.0", "0.27.1": "/home/claude/vsrc/0.27.1",
        "0.20.2": "/home/claude/vsrc/0.20.2"}
@@ -78,7 +78,7 @@ def main(only):
                 if e.get("chat_template_kwargs"):
                     req["chat_template_kwargs"] = e["chat_template_kwargs"]
                 json.dump(req, open(os.path.join(work, "request.json"), "w"))
-                cmd = [sys.executable, "-m", "toolcall_check.cli", "--server", f"http://127.0.0.1:{port}", "--request",
+                cmd = [sys.executable, "-m", "vllm_sglang_tool_call_parser_debugger.cli", "--server", f"http://127.0.0.1:{port}", "--request",
                        os.path.join(work, "request.json"), "--parser", fmt, "--out", os.path.join(work, "out")]
                 if e.get("reasoning_parser"):
                     cmd += ["--reasoning-parser", e["reasoning_parser"]] + (["--prompt-think"] if e.get("prompt_think") else [])

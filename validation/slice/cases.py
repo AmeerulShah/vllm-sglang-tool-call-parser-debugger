@@ -1,6 +1,6 @@
 """The slice: Qwen-format tool calling on vLLM. Every in-scope 2026 issue becomes a case run through vLLM's real server
 (`validation/live/realserver.py`, scripted model) on the reporter's version or the nearest one this repo supports, then
-`toolcall-check --server` as the reporter would run it. `expect`: regexes the tool's output must all match (the verdict
+`tcdebug --server` as the reporter would run it. `expect`: regexes the tool's output must all match (the verdict
 names the reported problem and its cause). Triage of all 61 issues: TRIAGE.md.
 
 Case fields: issue, versions, parser, reasoning_parser, output (the model's raw output), steps (tokens per engine

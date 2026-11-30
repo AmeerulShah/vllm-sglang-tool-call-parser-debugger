@@ -18,7 +18,7 @@ RED, GREEN, YELLOW, BOLD, DIM = _color("31;1"), _color("32;1"), _color("33;1"), 
 
 def resolve_parser(engine, name, text=None):
     """The format behind the parser name the user's server uses. Accepts the engine's own name (SGLang's
-    `deepseekv31`, vLLM's `mistral`) or toolcall-check's format key; "auto" picks the format the output is in.
+    `deepseekv31`, vLLM's `mistral`) or tcdebug's format key; "auto" picks the format the output is in.
     Returns (format, note) or exits with a helpful message."""
     supported = [f for f in FORMATS if engine.supports(f)]
     if name in (None, "auto"):
@@ -94,7 +94,7 @@ def summary(r, *, engine_name, version, server=None, server_got=None, server_dif
             stream_got=None, stream_diff=None, exact=None, contract=()):
     parser_ok = "handles this output correctly" in r["verdict"]
     ok = parser_ok and not (server_diff or stream_diff or (exact and exact["diff"])) and not contract
-    head = f"toolcall-check · {engine_name} {version} · --tool-call-parser {r['parser']}"
+    head = f"tcdebug · {engine_name} {version} · --tool-call-parser {r['parser']}"
     if server and server.get("version"):
         head += f" · server {server['engine']} {server['version']}"
     L = [DIM(head), ""]
@@ -237,7 +237,7 @@ def compare_results(a, b):
 
 def check_summary(engine_name, version, parser, bugs, runs, n_cases, report):
     from .report import advice
-    L = [DIM(f"toolcall-check · {engine_name} {version} · {parser} · {runs} runs over {n_cases} cases, "
+    L = [DIM(f"tcdebug · {engine_name} {version} · {parser} · {runs} runs over {n_cases} cases, "
              f"27 stream splits each"), ""]
     if not bugs:
         L.append(GREEN("✓ ") + BOLD("Pass: every tool call, argument and text came back as the model wrote it."))

@@ -1,4 +1,4 @@
-"""toolcall-check watch between the OpenAI Python SDK and vLLM's real server (scripted engine).
+"""tcdebug watch between the OpenAI Python SDK and vLLM's real server (scripted engine).
 
     VLLM_SRC=<vllm sources> python validation/live/watch_demo.py
 The agent side is the official `openai` client; it only changes its base_url to the proxy.
@@ -30,7 +30,7 @@ for _ in range(180):
         break
     except Exception:
         time.sleep(1)
-proxy = subprocess.Popen([sys.executable, "-m", "toolcall_check.cli", "watch", "--server", "http://127.0.0.1:8061",
+proxy = subprocess.Popen([sys.executable, "-m", "vllm_sglang_tool_call_parser_debugger.cli", "watch", "--server", "http://127.0.0.1:8061",
                           "--port", "8062", "--parser", "internlm", "--out", os.path.join(work, "reports")],
                          cwd=ROOT, env=dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in (ROOT, SRC) if p),
                                             NO_COLOR="1"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

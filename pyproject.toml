@@ -3,9 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "toolcall-check"
+name = "vllm-sglang-tool-call-parser-debugger"
 version = "0.1.0"
-description = "Why do my agent's tool calls come back wrong? Checks vLLM and SGLang tool-call parsing against what the model actually wrote, streaming included."
+description = "Find why vLLM and SGLang tool-call parsers break your AI agent's tool calls, and what to fix."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
@@ -22,11 +22,16 @@ classifiers = [
 mistral = ["mistral-common[sentencepiece]"]
 test = ["pytest"]
 
+[project.urls]
+Homepage = "https://github.com/AmeerulShah/vllm-sglang-tool-call-parser-debugger"
+Issues = "https://github.com/AmeerulShah/vllm-sglang-tool-call-parser-debugger/issues"
+
 [project.scripts]
-toolcall-check = "toolcall_check.cli:main"
+tcdebug = "vllm_sglang_tool_call_parser_debugger.cli:main"
+vllm-sglang-tool-call-parser-debugger = "vllm_sglang_tool_call_parser_debugger.cli:main"
 
 [tool.setuptools]
-packages = ["toolcall_check"]
+packages = ["vllm_sglang_tool_call_parser_debugger"]
 
 [tool.setuptools.package-data]
-toolcall_check = ["examples/*"]
+vllm_sglang_tool_call_parser_debugger = ["examples/*"]

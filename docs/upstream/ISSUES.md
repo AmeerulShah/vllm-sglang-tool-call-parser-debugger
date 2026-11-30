@@ -20,15 +20,15 @@ Cause: in `extract_tool_calls_streaming`, the "starting a new tool call" branch 
 
 Same bug class, already open in SGLang: sgl-project/sglang#42136. Related, in the same parsers: #48020, #48342.
 
-Tested on v0.34.0, v0.30.0 and v0.20.2, also through vLLM's own OpenAI server with a scripted engine that emits ` for you.<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>` in one step: the client receives `Let me check that` instead of `Let me check that for you.` (toolcall-check `validation/live/`, scenario "new: DeepSeek V3.1 text end and call start in one step").
+Tested on v0.34.0, v0.30.0 and v0.20.2, also through vLLM's own OpenAI server with a scripted engine that emits ` for you.<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>` in one step: the client receives `Let me check that` instead of `Let me check that for you.` (vllm-sglang-tool-call-parser-debugger `validation/live/`, scenario "new: DeepSeek V3.1 text end and call start in one step").
 
-Found with toolcall-check, which runs vLLM's parsers under every stream split and shrinks each failure to the tokens that trigger it.
+Found with vllm-sglang-tool-call-parser-debugger, which runs vLLM's parsers under every stream split and shrinks each failure to the tokens that trigger it.
 
 ---
 
 ## 2. Comment on vllm#48975: the streaming path is still affected
 
-> On v0.34.0 the non-streaming path is fixed, but streaming still puts the trailing text into `arguments`, at any delta size, including one token per delta. Model output `[TOOL_CALLS]get_weather[ARGS]{"city": "Paris", "unit": "celsius"}\nI will report back once it returns.` streams arguments `{"city": "Paris", "unit": "celsius"}\nI will report back once it returns.`. It also reproduces through vLLM 0.34.0's own OpenAI server with a scripted engine, one token per step: the client receives arguments `{"city": "Paris"}\nI will report back.` and no content. Reproduce with `toolcall-check --engine vllm --parser mistral`.
+> On v0.34.0 the non-streaming path is fixed, but streaming still puts the trailing text into `arguments`, at any delta size, including one token per delta. Model output `[TOOL_CALLS]get_weather[ARGS]{"city": "Paris", "unit": "celsius"}\nI will report back once it returns.` streams arguments `{"city": "Paris", "unit": "celsius"}\nI will report back once it returns.`. It also reproduces through vLLM 0.34.0's own OpenAI server with a scripted engine, one token per step: the client receives arguments `{"city": "Paris"}\nI will report back.` and no content. Reproduce with `tcdebug --engine vllm --parser mistral`.
 
 ---
 
@@ -41,7 +41,7 @@ Post on each, and ask a maintainer to reopen:
 - sgl-project/sglang#27910: pythonic drops every call when an argument is negative.
 - sgl-project/sglang#41316: Gemma 4 returns `null` and exponent numbers as strings.
 - sgl-project/sglang#33901: GLM-4.7 loses the second of two calls in the final increment.
-- sgl-project/sglang#25073: Gemma 4's streamed call index is the tool's position in `tools`. In toolcall-check's `bool-null` case, the only call gets index 6.
+- sgl-project/sglang#25073: Gemma 4's streamed call index is the tool's position in `tools`. In vllm-sglang-tool-call-parser-debugger's `bool-null` case, the only call gets index 6.
 
 ---
 

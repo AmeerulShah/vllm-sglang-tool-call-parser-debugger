@@ -44,7 +44,7 @@ def _reasoner(markers, stream):
     return ReasoningParser(**{k: v for k, v in kw.items() if k in accepted})
 from .util import time_limit
 
-# toolcall-check format -> SGLang --tool-call-parser name
+# tcdebug format -> SGLang --tool-call-parser name
 NAMES = {
     "hermes": "hermes", "qwen3_coder": "qwen3_coder", "mistral": "mistral", "mistral_pre_v11": "mistral",
     "llama3_json": "llama3", "pythonic": "pythonic", "deepseek_v3": "deepseekv3", "deepseek_v31": "deepseekv31",

@@ -1,8 +1,8 @@
 """Get the model's raw output (special tokens kept) from a server response.
 
-Easiest: toolcall-check --server http://host:8000 --request failing_request.json  (sends it once, decodes on
+Easiest: tcdebug --server http://host:8000 --request failing_request.json  (sends it once, decodes on
 the server). Offline: save a response to a request sent with "return_token_ids": true and run
-toolcall-check --parser X --response resp.json --tokenizer <model>.
+tcdebug --parser X --response resp.json --tokenizer <model>.
 """
 from __future__ import annotations
 

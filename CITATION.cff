@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-title: "toolcall-check: why your agent's tool calls come back wrong on vLLM and SGLang"
-message: "If you use toolcall-check in your work, please cite it."
+title: "vllm-sglang-tool-call-parser-debugger: Find why vLLM and SGLang tool-call parsers break your AI agent's tool calls, and what to fix."
+message: "If you use vllm-sglang-tool-call-parser-debugger in your work, please cite it."
 type: software
 authors:
   - family-names: Pattan
@@ -9,3 +9,4 @@ license: Apache-2.0
 version: 0.1.0
 date-released: 2026-11-27
 keywords: [llm-serving, tool-calling, function-calling, vllm, sglang, testing]
+repository-code: "https://github.com/AmeerulShah/vllm-sglang-tool-call-parser-debugger"

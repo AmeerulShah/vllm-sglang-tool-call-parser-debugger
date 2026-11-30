@@ -34,7 +34,7 @@ GRADES = {
     "sglang#26790": ("PASS", "says qwen3_coder format, not qwen25"),
     "sglang#30480": ("PASS", "streaming and non-streaming disagree on a cut call"),
     "sglang#35564": ("MISS", "not reproduced: the report feeds single characters, splitting inside words; "
-                             "toolcall-check only cuts where a tokenizer can"),
+                             "tcdebug only cuts where a tokenizer can"),
     "sglang#35565": ("PASS", "the text '<tool_call>' is not returned; message emptied"),
     "sglang#37634": ("PASS", "second call lost when several tokens share a delta"),
     "sglang#40739": ("PASS", "text after the call lost without streaming"),

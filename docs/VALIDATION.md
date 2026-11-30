@@ -1,10 +1,10 @@
-# Validation: does toolcall-check catch the bugs users actually hit?
+# Validation: does vllm-sglang-tool-call-parser-debugger catch the bugs users actually hit?
 
 Seven tests, all reproducible with the commands at the end. The raw output is in `results/` and `validation/`.
 
 ## The slice: Qwen-format tool calling on vLLM
 
-All 61 vLLM issues from 2026 about Qwen-format tool calls (hermes, qwen3_coder, qwen3_xml, qwen25, qwen3 reasoning) were triaged: 37 are in scope, 14 out of scope (HTTP 400 before generation, crashes under load, GPU generation, chat-template prompts, logprobs, Responses API), 10 about other models ([TRIAGE.md](../validation/slice/TRIAGE.md)). Each in-scope issue runs on vLLM's real server, on the reporter's version, with a scripted model writing the reported output in the reported delta sizes; `toolcall-check --server` then runs as the reporter would.
+All 61 vLLM issues from 2026 about Qwen-format tool calls (hermes, qwen3_coder, qwen3_xml, qwen25, qwen3 reasoning) were triaged: 37 are in scope, 14 out of scope (HTTP 400 before generation, crashes under load, GPU generation, chat-template prompts, logprobs, Responses API), 10 about other models ([TRIAGE.md](../validation/slice/TRIAGE.md)). Each in-scope issue runs on vLLM's real server, on the reporter's version, with a scripted model writing the reported output in the reported delta sizes; `tcdebug --server` then runs as the reporter would.
 
 **36 of 37 solved and verified (97%)**, from 15 before this round; 47 of 47 case-version runs name the reported problem. The one partial is vllm#35800: the reporter's exact symptom does not reproduce on the rebuilt output, but the tool finds a streaming bug in the same place and gives the reporter's own fix. Details: [SCORE.md](../validation/slice/SCORE.md).
 
@@ -38,15 +38,15 @@ Section 0's 40 reports drove the first fixes, so its score could flatter the too
 
 ## 1. Real model outputs: 44 issues that post the model's exact output
 
-`validation/real/corpus.py` holds 44 tool-call issues from vLLM and SGLang that post the model's exact raw output, with the reporter's parser, tools and reasoning settings. `toolcall-check --output` ran on each, on the reporter's engine version or the nearest one available, and on a version with the fix where there is one (60 runs on vLLM 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23). I read each issue and graded whether the verdict names the reported problem.
+`validation/real/corpus.py` holds 44 tool-call issues from vLLM and SGLang that post the model's exact raw output, with the reporter's parser, tools and reasoning settings. `tcdebug --output` ran on each, on the reporter's engine version or the nearest one available, and on a version with the fix where there is one (60 runs on vLLM 0.20.2, 0.27.1, 0.30.0, 0.34.0 and SGLang 0.5.9, 0.5.17, 0.5.20, 0.5.23). I read each issue and graded whether the verdict names the reported problem.
 
-**43 of 44 pass.** The verdicts include the wrong parser (vllm#17161, sglang#26790), a stripped start marker (vllm#16190), a dropped parameter (vllm#57699), quoted markup turned into a call (vllm#57541), a stray special token inside a call (vllm#69190), duplicate JSON keys (sglang#52878) and calls lost only when several tokens share a delta (vllm#48347, sglang#37634). The miss, sglang#35564, feeds single characters, splitting inside words, which no tokenizer does; toolcall-check only cuts where a tokenizer can. Per-issue verdicts: [validation/real/SCORE.md](../validation/real/SCORE.md).
+**43 of 44 pass.** The verdicts include the wrong parser (vllm#17161, sglang#26790), a stripped start marker (vllm#16190), a dropped parameter (vllm#57699), quoted markup turned into a call (vllm#57541), a stray special token inside a call (vllm#69190), duplicate JSON keys (sglang#52878) and calls lost only when several tokens share a delta (vllm#48347, sglang#37634). The miss, sglang#35564, feeds single characters, splitting inside words, which no tokenizer does; vllm-sglang-tool-call-parser-debugger only cuts where a tokenizer can. Per-issue verdicts: [validation/real/SCORE.md](../validation/real/SCORE.md).
 
 ## 2. `--server` against vLLM's real server
 
-`validation/live/realserver.py` starts vLLM's own OpenAI server (chat route, chat template, parser, stream processor, `/detokenize`, `/version`) with the model replaced by a scripted engine that emits chosen tokens in chosen groups per step. `toolcall-check --server` then runs against it as a user would.
+`validation/live/realserver.py` starts vLLM's own OpenAI server (chat route, chat template, parser, stream processor, `/detokenize`, `/version`) with the model replaced by a scripted engine that emits chosen tokens in chosen groups per step. `tcdebug --server` then runs against it as a user would.
 
-**13 of 13 scenarios give the expected verdict on each of vLLM 0.34.0, 0.30.0 and 0.20.2** (three different streaming code paths, 39 runs): correct calls (without streaming, and streamed four tokens per step), text lost after a call, invalid streamed arguments (vllm#65242, vllm#65774), streamed text cut at a stray marker (vllm#63309), calls or text lost only in multi-token steps (vllm#48347, vllm#48020, and the new DeepSeek text bug), and the qwen3 reasoning parser with thinking (quoted markup inside the thinking becomes a call, vllm#58147; on 0.20.2 the thinking loses its last token when it shares a step with `</think>`). In all 39 runs, toolcall-check's replay gave exactly what the server returned or streamed, including a failure that differs by version (on 0.20.2, vllm#65774 streams duplicate keys instead of invalid JSON). When the same DeepSeek output streamed one token per step, the server got it right, and the tool said so and flagged the multi-token risk. Transcripts: [validation/live/](../validation/live/); `validation/live/check.py` grades them. The test also found a bug in toolcall-check itself: on vLLM 0.2x it skipped the reasoning parser without streaming. It is fixed. The `watch` proxy was tested the same way, with the official `openai` client as the agent ([WATCH.md](../validation/live/WATCH.md)).
+**13 of 13 scenarios give the expected verdict on each of vLLM 0.34.0, 0.30.0 and 0.20.2** (three different streaming code paths, 39 runs): correct calls (without streaming, and streamed four tokens per step), text lost after a call, invalid streamed arguments (vllm#65242, vllm#65774), streamed text cut at a stray marker (vllm#63309), calls or text lost only in multi-token steps (vllm#48347, vllm#48020, and the new DeepSeek text bug), and the qwen3 reasoning parser with thinking (quoted markup inside the thinking becomes a call, vllm#58147; on 0.20.2 the thinking loses its last token when it shares a step with `</think>`). In all 39 runs, vllm-sglang-tool-call-parser-debugger's replay gave exactly what the server returned or streamed, including a failure that differs by version (on 0.20.2, vllm#65774 streams duplicate keys instead of invalid JSON). When the same DeepSeek output streamed one token per step, the server got it right, and the tool said so and flagged the multi-token risk. Transcripts: [validation/live/](../validation/live/); `validation/live/check.py` grades them. The test also found a bug in vllm-sglang-tool-call-parser-debugger itself: on vLLM 0.2x it skipped the reasoning parser without streaming. It is fixed. The `watch` proxy was tested the same way, with the official `openai` client as the agent ([WATCH.md](../validation/live/WATCH.md)).
 
 **The real-output corpus through the same real server:** every vLLM entry of section 1 (29 issues), on each version it lists, served from the reported output 3 tokens per step and checked without and with streaming. The replay equals what the server sent in **86 of 86** checks ([CORPUS-LIVE.md](../validation/live/CORPUS-LIVE.md)). The first pass found two gaps, both fixed: clients concatenate streamed tool names, as the `openai` SDK does, so `--server` now does too; and the stand-in engine has to hold back incomplete UTF-8, as vLLM's detokenizer does.
 
@@ -54,7 +54,7 @@ The SGLang path (`response_token_ids`, `/model_info` for the parser, `/detokeniz
 
 ## 3. Exact replays: the reporters' own inputs give the reporters' own symptoms
 
-`validation/reported.py` feeds each issue's model output and stream deltas, copied from its reproduction, through toolcall-check's drivers. A bug should reproduce on the versions it affected and pass on the versions that fixed it.
+`validation/reported.py` feeds each issue's model output and stream deltas, copied from its reproduction, through vllm-sglang-tool-call-parser-debugger's drivers. A bug should reproduce on the versions it affected and pass on the versions that fixed it.
 
 | Issue | Reported problem | vLLM 0.20.2 (May) | 0.30.0 (Sep) | 0.34.0 (Nov) |
 |---|---|---|---|---|
@@ -77,13 +77,13 @@ The SGLang path (`response_token_ids`, `/model_info` for the parser, `/detokeniz
 | [sglang#42373](https://github.com/sgl-project/sglang/issues/42373) | DeepSeek V3.1: whole call in one delta, arguments lost | reproduces | open |
 | [sglang#42327](https://github.com/sgl-project/sglang/issues/42327) | DeepSeek V3: closing fence and end tokens in one delta, arguments `{}` | reproduces | open |
 
-15 of 15 fail where they should (14 with the reported symptom; #48318 crashes first on 0.20.2), and the vLLM fixes show up in the right release. Where the report prints its output, toolcall-check's output is identical: `{"n": "5", "x": "22.8", "b": "true", "arr": ["1", "2.5"]}` for #47906, and `{"exact": true, "limit": "null", "tolerance": "1e-05", …}` for #41316. So the drivers call the parsers the way the servers do.
+15 of 15 fail where they should (14 with the reported symptom; #48318 crashes first on 0.20.2), and the vLLM fixes show up in the right release. Where the report prints its output, vllm-sglang-tool-call-parser-debugger's output is identical: `{"n": "5", "x": "22.8", "b": "true", "arr": ["1", "2.5"]}` for #47906, and `{"exact": true, "limit": "null", "tolerance": "1e-05", …}` for #41316. So the drivers call the parsers the way the servers do.
 
-## 4. Blind detection: toolcall-check's own cases find the same bugs without being told
+## 4. Blind detection: vllm-sglang-tool-call-parser-debugger's own cases find the same bugs without being told
 
-`toolcall-check --all` uses 12 generic cases (one call, text before and after, two and three calls, nested arguments, negatives and floats, unicode, empty arguments, false/null/[], braces in prose, no call). It never sees the issues. On each version it flagged every bug above that the version had, and passed the ones that version had fixed:
+`tcdebug --all` uses 12 generic cases (one call, text before and after, two and three calls, nested arguments, negatives and floats, unicode, empty arguments, false/null/[], braces in prose, no call). It never sees the issues. On each version it flagged every bug above that the version had, and passed the ones that version had fixed:
 
-| Bug | Version(s) | What toolcall-check reported (trigger = the tokens that must share one delta) |
+| Bug | Version(s) | What vllm-sglang-tool-call-parser-debugger reported (trigger = the tokens that must share one delta) |
 |---|---|---|
 | vllm#45439 | 0.20.2 | qwen3_coder: tool call dropped, trigger `<tool_call>…</tool_call>` |
 | vllm#45440 | 0.20.2 | qwen3_coder: second call lost, trigger `</tool_call>…<tool_call>…` |
@@ -120,13 +120,13 @@ Tracker state that no longer matches the code:
 
 ## Why the results are trustworthy
 
-- **Real parser code, real server path.** toolcall-check imports the engine's own parsers and follows that version's serving code:
+- **Real parser code, real server path.** vllm-sglang-tool-call-parser-debugger imports the engine's own parsers and follows that version's serving code:
   - vLLM 0.31 and later: `ChatStreamProcessor`.
   - vLLM 0.2x to 0.30: `parse_delta(..., finished=)`.
   - Earlier vLLM: `parse_delta` plus the server's end-of-stream argument flush.
   - SGLang: `parse_stream_chunk`, then `parse_stream_end`, then `_check_for_unstreamed_tool_args`.
 - **Only cuts a real tokenizer can make.**
-  - Text is cut at the model's own pre-tokenizer boundaries: the Qwen, Llama 3 and DeepSeek V3 patterns, copied from their `tokenizer.json`. Mistral uses its real tokenizer, bundled with `mistral-common`. Byte-level BPE never merges across a pre-token boundary, so every delta boundary toolcall-check uses also exists in the real tokenizer.
+  - Text is cut at the model's own pre-tokenizer boundaries: the Qwen, Llama 3 and DeepSeek V3 patterns, copied from their `tokenizer.json`. Mistral uses its real tokenizer, bundled with `mistral-common`. Byte-level BPE never merges across a pre-token boundary, so every delta boundary vllm-sglang-tool-call-parser-debugger uses also exists in the real tokenizer.
   - This mattered once. An early version cut `":` into `"` and `:`, which no Mistral tokenizer does, and reported a Mistral bug that real token boundaries do not produce. Real boundaries removed it.
 - **Special tokens behave as in the model.** Each marker is skipped or kept on decode according to the model's `tokenizer_config.json`:
   - Qwen3, DeepSeek V3, GLM-4.5, Kimi K2 and MiniMax-M2 tool markers are `"special": false`, so they stay in the text.
@@ -140,7 +140,7 @@ Tracker state that no longer matches the code:
 
 ```bash
 # no GPU needed; vLLM's Python dependencies must be installed (or point PYTHONPATH at unpacked sources)
-PYTHONPATH=<vllm-src>:. python -m toolcall_check.cli --engine vllm --all --out results/vllm-X
+PYTHONPATH=<vllm-src>:. python -m vllm_sglang_tool_call_parser_debugger.cli --engine vllm --all --out results/vllm-X
 python validation/real/run.py && python validation/real/score.py        # real outputs (section 1)
 VLLM_SRC=<vllm-src> python validation/live/scenarios.py                  # real server (section 2)
 PYTHONPATH=<vllm-src>:. python validation/reported.py

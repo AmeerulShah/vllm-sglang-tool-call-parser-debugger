@@ -15,7 +15,7 @@ def _env(engine):
 
 
 def has_engine(engine):
-    r = subprocess.run([sys.executable, "-c", f"import toolcall_check.{engine}_driver"], env=_env(engine),
+    r = subprocess.run([sys.executable, "-c", f"import vllm_sglang_tool_call_parser_debugger.{engine}_driver"], env=_env(engine),
                        capture_output=True)
     return r.returncode == 0
 
@@ -25,6 +25,6 @@ def cli():
     def run(engine, *args):
         if not has_engine(engine):
             pytest.skip(f"{engine} not importable")
-        return subprocess.run([sys.executable, "-m", "toolcall_check.cli", *args], env=_env(engine),
+        return subprocess.run([sys.executable, "-m", "vllm_sglang_tool_call_parser_debugger.cli", *args], env=_env(engine),
                               capture_output=True, text=True, timeout=900)
     return run
